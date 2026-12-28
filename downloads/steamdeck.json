@@ -1,6 +1,6 @@
 {
-  "version": "0.2.2",
-  "sha256": "7387139a4bcc634e28ed075fb4c3e815f92e0555b0122f9d0a5fd99d425ded44",
-  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/af2bf9e88332d406ee23d858ea2142caf318645a/downloads/SpriteGlass-SteamDeck.zip",
-  "notes": "Recognises the Legion Go 2 and shows its real load."
+  "version": "0.3.0",
+  "sha256": "0cfe13b280c6af4579eec5051f2a2d50c0f2947a87e1553f3448f13151ea7724",
+  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/4d5fb09576b9d881f093d1ac330455a869e18115/downloads/SpriteGlass-SteamDeck.zip",
+  "notes": "New Clean vector style: smooth curved lines and sharp edges, no blur."
 }
