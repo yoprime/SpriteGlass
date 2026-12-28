@@ -6,6 +6,11 @@ A live filter for old games. It sits on top of whatever you're playing and redra
 
 **Status: early test version.** The Windows app has passed a live test on a machine without a graphics card, and the Steam Deck plugin has been checked against the Deck's own shader compiler and graphics driver. Neither has been confirmed on real hardware yet, so reports are very welcome.
 
+## Download
+
+- **[Windows](downloads/SpriteGlass-Windows.zip?raw=true)**
+- **[Steam Deck](downloads/SpriteGlass-SteamDeck.zip?raw=true)** (lighter version; the full one is on its way)
+
 ## Versions
 
 | Folder | What it is |
@@ -24,9 +29,9 @@ Optional extras: shadows, glow, realistic colours, crisp edges, lighting, film g
 
 ## Install
 
-**Windows:** download `SpriteGlass.zip` from [Releases](../../releases), unzip it, and run `Start SpriteGlass.bat`. The first run downloads Electron (about 150 MB). See [windows/README.txt](windows/README.txt).
+**Windows:** download [SpriteGlass-Windows.zip](downloads/SpriteGlass-Windows.zip?raw=true), unzip it, and run `Start SpriteGlass.bat`. The first run downloads Electron (about 150 MB). See [windows/README.txt](windows/README.txt).
 
-**Steam Deck:** download `SpriteGlass-SteamDeck.zip` from [Releases](../../releases). In Decky's settings turn on Developer mode, then Developer > Install Plugin from ZIP. See [steamdeck/README.md](steamdeck/README.md).
+**Steam Deck:** download [SpriteGlass-SteamDeck.zip](downloads/SpriteGlass-SteamDeck.zip?raw=true). In Decky's settings turn on Developer mode, then Developer > Install Plugin from ZIP. See [steamdeck/README.md](steamdeck/README.md).
 
 Turn off your emulator's own smoothing or CRT filter first: SpriteGlass needs clean, square pixels.
 
