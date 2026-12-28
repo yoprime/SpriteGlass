@@ -1,6 +1,6 @@
 {
   "name": "spriteglass",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Live clean-up filter for old games on Steam Deck",
   "type": "module",
   "scripts": { "build": "rollup -c" },

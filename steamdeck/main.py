@@ -13,10 +13,10 @@ import decky
 FOLDER = Path(decky.DECKY_USER_HOME) / ".local/share/gamescope/reshade/Shaders"
 SHADERS = Path(decky.DECKY_PLUGIN_DIR) / "shaders"
 SETTINGS = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "games.json"
-VERSION = "0.2.2"   # must match src/index.tsx, so the menu can tell when an old copy is still running
-STYLES = ("pixel", "art", "photo")
-SLIDERS = ("form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
-DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "pixel", "grad": True, "ink": True, "sunset": False,
+VERSION = "0.3.0"   # must match src/index.tsx, so the menu can tell when an old copy is still running
+STYLES = ("pixel", "art", "photo", "vector")   # the order is the shader's SG_STYLE number
+SLIDERS = ("blend", "form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
+DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "vector", "fast": False, "grad": True, "ink": True, "sunset": False, "blend": 50,
            "form": 70, "sharp": 50, "edge": 0, "shadow": 0, "glow": 0, "tone": 0, "light": 0, "focus": 0, "grain": 0, "vint": 0, "scan": 0, "mask": 0,
            "auto": True, "grid": None}   # grid: where detection found the game, [screen w, h, x, y, w, h]
 
@@ -58,7 +58,7 @@ class Plugin:
             return "No game is running."
         clean = dict(DEFAULT)
         for k, v in settings.items():
-            if k in ("on", "grad", "ink", "sunset", "auto"):
+            if k in ("on", "fast", "grad", "ink", "sunset", "auto"):
                 clean[k] = bool(v)
             elif k in SLIDERS:
                 clean[k] = max(0, min(100, int(v)))
@@ -69,7 +69,7 @@ class Plugin:
             elif k == "fit":
                 clean[k] = max(0, min(4, int(v)))
             elif k == "style":
-                clean[k] = v if v in STYLES else "pixel"
+                clean[k] = v if v in STYLES else "vector"
         self.games[app] = clean
         SETTINGS.parent.mkdir(parents=True, exist_ok=True)
         tmp = SETTINGS.with_suffix(".tmp")
@@ -145,11 +145,14 @@ class Plugin:
         d = {"SG_STYLE": STYLES.index(style), "SG_W": s["w"], "SG_H": s["h"], "SG_FIT": 5 if s["auto"] else s["fit"], "SG_CHECK": self.check, "SG_SPLIT": self.split, "SG_GRAD": s["grad"], "SG_INK": s["ink"], "SG_SHARP": f"{s['sharp'] / 100:.2f}"}
         if s["auto"]:
             d.update(zip(("SG_X0", "SG_Y0", "SG_X1", "SG_Y1"), s["grid"][2:]))
-        only = {"form": "pixel", "focus": "photo", "grain": "photo", "vint": "photo"}   # these belong to one style
+        q = 0.05 + 0.35 * s["blend"] / 100   # how different two tones may be and still melt together
+        d["SG_BLEND_Q"] = f"{1 / q / q:.2f}"
+        d["SG_LITE"] = s["fast"] or self.chip in ("deck", "")   # the smaller network
+        only = {"form": ("pixel",), "focus": ("photo",), "grain": ("photo",), "vint": ("photo",), "edge": ("pixel", "art", "photo")}   # these don't belong to every style
         for k in SLIDERS:
-            if k == "sharp":
+            if k in ("sharp", "blend"):
                 continue
-            v = s[k] if only.get(k, style) == style else 0
+            v = s[k] if style in only.get(k, STYLES) else 0
             d[f"SG_{k.upper()}"] = (2 if s["sunset"] else 1) if k == "light" and v else v > 0
             d[f"SG_{k.upper()}_K"] = f"{v / 100:.2f}"
         FOLDER.mkdir(parents=True, exist_ok=True)
@@ -196,6 +199,9 @@ class Plugin:
             self.games = json.loads(SETTINGS.read_text())
         except (OSError, ValueError):
             self.games = {}
+        for g in self.games.values():   # settings from before the vector style: start fresh on it, keeping the size and whether it's on
+            if "blend" not in g and g.get("style") != "photo":
+                g.update({"style": "vector", "shadow": 0, "glow": 0, "tone": 0, "light": 0, "edge": 0})
         FOLDER.mkdir(parents=True, exist_ok=True)
         for f in SHADERS.glob("*.fxh"):
             shutil.copy(f, FOLDER / f.name)

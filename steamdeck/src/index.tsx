@@ -5,7 +5,7 @@ import { check, install, setAuto, update, watch } from "./update";
 import { Component, useEffect, useRef, useState } from "react";
 
 // Steam updates can hide or change its controls. A control that is missing or fails turns into a line of text, so the rest of the menu keeps working
-const VERSION = "0.2.2";
+const VERSION = "0.3.0";
 const { Router, staticClasses } = Steam;
 class Guard extends Component<{ name: string; children?: any }, { err: string }> {
   state = { err: "" };
@@ -17,9 +17,9 @@ function safe(kind: string, C: any): any { return (p: any) => <Guard name={p.lab
 const ButtonItem = safe("Button", Steam.ButtonItem), DropdownItem = safe("List", Steam.DropdownItem), SliderField = safe("Slider", Steam.SliderField), ToggleField = safe("Switch", Steam.ToggleField);
 const PanelSection: any = Steam.PanelSection ?? ((p: any) => <div><b>{p.title}</b>{p.children}</div>), PanelSectionRow: any = Steam.PanelSectionRow ?? ((p: any) => <div>{p.children}</div>);
 
-type Slider = "form" | "sharp" | "edge" | "shadow" | "glow" | "tone" | "light" | "focus" | "grain" | "vint" | "scan" | "mask";
-type Style = "pixel" | "art" | "photo";
-type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
+type Slider = "blend" | "form" | "sharp" | "edge" | "shadow" | "glow" | "tone" | "light" | "focus" | "grain" | "vint" | "scan" | "mask";
+type Style = "vector" | "pixel" | "art" | "photo";
+type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; fast: boolean; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
 type State = { app: string; settings: Settings; check: boolean; split: boolean; version?: string; chip?: string };
 const getState = callable<[], State>("get_state");
 const gameChanged = callable<[string], State>("game_changed");
@@ -37,23 +37,23 @@ const SYSTEMS: [string, number, number, number][] = [
 const FITS = ["4:3, full height", "Square pixels, full height", "4:3, whole-number scale", "Square pixels, whole-number scale", "Stretched to the whole screen"];
 
 // Thousandths of a second each part takes per frame, worked out with each chip's own driver compiler. [per 256 x 224 game picture, fixed] for the styles; ink, form, scene and edge grow with the picture too
-type Cost = { name: string; pixel: number[]; art: number[]; photo: number[]; ink: number; form: number; scene: number; edge: number; tone: number; light: number; scan: number; noise: number };
+type Cost = { name: string; vector: number[]; fast: number[]; pixel: number[]; art: number[]; photo: number[]; ink: number; form: number; scene: number; edge: number; tone: number; light: number; scan: number; noise: number };
 const COSTS: Record<string, Cost> = {
-  deck: { name: "Steam Deck", pixel: [2.6, 0.1], art: [3.5, 0.1], photo: [2.4, 0.1], ink: 1.8, form: 0.4, scene: 3.1, edge: 0.5, tone: 0.8, light: 0.3, scan: 0.3, noise: 0.6 },
-  z2x: { name: "Ryzen Z2 Extreme", pixel: [0.52, 0.1], art: [0.68, 0.12], photo: [0.46, 0.12], ink: 0.51, form: 0.14, scene: 0.84, edge: 0.13, tone: 0.39, light: 0.11, scan: 0.17, noise: 0.31 },
-  z2: { name: "Ryzen Z1 Extreme / Z2", pixel: [0.7, 0.13], art: [0.91, 0.17], photo: [0.62, 0.17], ink: 0.7, form: 0.19, scene: 1.13, edge: 0.18, tone: 0.53, light: 0.14, scan: 0.23, noise: 0.41 },
+  deck: { name: "Steam Deck", vector: [1.93, 2.6], fast: [1.93, 2.6], pixel: [2.6, 0.1], art: [3.5, 0.1], photo: [2.4, 0.1], ink: 1.8, form: 0.4, scene: 3.1, edge: 0.5, tone: 0.8, light: 0.3, scan: 0.3, noise: 0.6 },
+  z2x: { name: "Ryzen Z2 Extreme", vector: [1.9, 1.3], fast: [0.41, 1.3], pixel: [0.52, 0.1], art: [0.68, 0.12], photo: [0.46, 0.12], ink: 0.51, form: 0.14, scene: 0.84, edge: 0.13, tone: 0.39, light: 0.11, scan: 0.17, noise: 0.31 },
+  z2: { name: "Ryzen Z1 Extreme / Z2", vector: [2.6, 1.8], fast: [0.56, 1.8], pixel: [0.7, 0.13], art: [0.91, 0.17], photo: [0.62, 0.17], ink: 0.7, form: 0.19, scene: 1.13, edge: 0.18, tone: 0.53, light: 0.14, scan: 0.23, noise: 0.41 },
 };
-const STYLES = ["pixel", "art", "photo"];
+const STYLES = ["vector", "pixel", "art", "photo"];
 function load(s: Settings, c: Cost) {
-  const k = s.w * s.h / 57344, p = s.style === "pixel", f = s.style === "photo"; let t = c[s.style][0] * k + c[s.style][1];
-  if (p && s.ink) t += c.ink * k; if (p && s.form) t += c.form * k; if (s.shadow || s.glow) t += c.scene * k; if (s.edge) t += c.edge * k;
+  const k = s.w * s.h / 57344, p = s.style === "pixel", f = s.style === "photo"; let b = s.style === "vector" && s.fast ? c.fast : c[s.style], t = b[0] * k + b[1];
+  if (p && s.ink) t += c.ink * k; if (p && s.form) t += c.form * k; if (s.shadow || s.glow) t += c.scene * k; if (s.edge && s.style !== "vector") t += c.edge * k;
   if (s.tone) t += c.tone; if (s.light || (f && s.focus)) t += c.light; if (s.scan || s.mask) t += c.scan; if (f && (s.grain || s.vint)) t += c.noise;
   return t;
 }
 const GLOW = false;   // the small network still lights up the wrong things, so this waits for the next version
-const PLAIN = { form: 70, sharp: 50, edge: 0, shadow: 0, glow: 0, tone: 0, light: 0, focus: 0, scan: 0, grad: true, ink: true };
+const PLAIN = { blend: 50, form: 0, sharp: 50, edge: 0, shadow: 0, glow: 0, tone: 0, light: 0, focus: 0, scan: 0, mask: 0, grad: true, ink: true, fast: false };
 const PRESETS: [string, Partial<Settings>][] = [
-  ["Battery saver", { ...PLAIN, form: 0, ink: false }], ["Clean", PLAIN], ["Crisp", { ...PLAIN, edge: 60 }], ["Realistic", { ...PLAIN, edge: 40, tone: 80, shadow: 80 }], ["Everything", { ...PLAIN, edge: 60, tone: 60, shadow: 100, glow: GLOW ? 80 : 0, light: 40, focus: 50 }],
+  ["Clean vector", { ...PLAIN, style: "vector" }], ["Flat cartoon", { ...PLAIN, style: "vector", blend: 0 }], ["Soft shading", { ...PLAIN, style: "vector", blend: 100 }], ["Arcade screen", { ...PLAIN, style: "vector", scan: 50, mask: 30 }], ["Battery saver", { ...PLAIN, style: "vector", fast: true }],
 ];
 
 // Look at the game and find its real pixels. Returns new settings, or a message saying what to change
@@ -117,18 +117,22 @@ function Content() {
       <PanelSectionRow><ToggleField label="Check the fit" description="Shows the filter's grid. Each square should hold one game pixel, with no red over the picture." checked={st.check} onChange={(v: any) => { setSt({ ...st, check: v }); setCheck(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Look">
-      <PanelSectionRow><DropdownItem label="Artwork" rgOptions={[{ data: "pixel", label: "Drawn pixel art" }, { data: "art", label: "Illustrated" }, { data: "photo", label: "Digitised" }]} selectedOption={s.style}
+      <PanelSectionRow><DropdownItem label="Artwork" rgOptions={[{ data: "vector", label: "Clean vector" }, { data: "photo", label: "Digitised (filmed actors)" }, { data: "art", label: "Illustrated (older)" }, { data: "pixel", label: "Soft pixel art (older)" }]} selectedOption={s.style}
         onChange={(o: { data: Style }) => set({ style: o.data, ...(o.data === "photo" && !s.grain && !s.vint ? { grain: 50, vint: 40 } : {}) })} /></PanelSectionRow>
       <PanelSectionRow><DropdownItem label="Quick presets" rgOptions={[{ data: -1, label: "Choose…" }, ...PRESETS.map(([label], data) => ({ data, label }))]} selectedOption={-1} onChange={(o: { data: number }) => { if (o.data >= 0) set(PRESETS[o.data][1]); }} /></PanelSectionRow>
       <PanelSectionRow><div style={{ fontSize: "12px", padding: "8px 0" }}>{`Estimated load on ${st.chip ? "this device" : "a Steam Deck (this device isn't known)"}: about ${ms.toFixed(ms < 5 ? 1 : 0)} of the 16.7 ms in each frame at 60 fps. ${verdict}`}</div></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Picture">
+      {s.style === "vector" && <>
+        {slide("blend", "Smooth shading", "0: flat cartoon fills. 100: soft gradients. Real edges stay sharp either way.")}
+        {st.chip && st.chip !== "deck" && <PanelSectionRow><ToggleField label="Faster version" description="Simpler lines, less battery." checked={s.fast} onChange={(v: any) => set({ fast: v })} /></PanelSectionRow>}
+      </>}
       {s.style === "pixel" && <>
         <PanelSectionRow><ToggleField label="Smooth gradients" checked={s.grad} onChange={(v: any) => set({ grad: v })} /></PanelSectionRow>
         <PanelSectionRow><ToggleField label="Clean outlines" checked={s.ink} onChange={(v: any) => set({ ink: v })} /></PanelSectionRow>
         {slide("form", "Form shading")}
       </>}
-      {slide("sharp", "Sharpness")}{slide("edge", "Crisp edges")}{slide("tone", "Realistic colours")}{slide("scan", "Scanlines", "Television-style lines that swell with brightness.")}{slide("mask", "Phosphor mask")}
+      {s.style !== "vector" && <>{slide("sharp", "Sharpness")}{slide("edge", "Crisp edges")}</>}{slide("tone", "Realistic colours")}{slide("scan", "Scanlines", "Television-style lines that swell with brightness.")}{slide("mask", "Phosphor mask")}
       {s.style === "photo" && <>{slide("grain", "Film grain")}{slide("vint", "Vintage noise")}{slide("focus", "Character focus")}</>}
     </PanelSection>
     <PanelSection title="Light">

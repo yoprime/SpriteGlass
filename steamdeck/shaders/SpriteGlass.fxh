@@ -139,6 +139,116 @@ float4 ShufPS(ARGS) : SV_Target { int2 h = int2(pos.xy), c = h / 4, s = h - c * 
  float4 m = float4(s.x == 0, s.x == 1, s.x == 2, s.x == 3); return float4(saturate(tex2Dfetch(G0, c, 0).rgb + float3(dot(r, m), dot(g, m), dot(b, m))), 1.0); }
 
 
+#if SG_STYLE == 3
+TEX(A4, SG_W, SG_H, RGBA16F)
+TEX(A5, SG_W, SG_H, RGBA16F)
+TEX(A6, SG_W, SG_H, RGBA16F)
+TEX(A7, SG_W, SG_H, RGBA16F)
+TEX(B4, SG_W, SG_H, RGBA16F)
+TEX(B5, SG_W, SG_H, RGBA16F)
+TEX(B6, SG_W, SG_H, RGBA16F)
+TEX(B7, SG_W, SG_H, RGBA16F)
+TEX(T12, SG_W, SG_H, RGBA16F)
+TEX(T13, SG_W, SG_H, RGBA16F)
+TEX(T14, SG_W, SG_H, RGBA16F)
+TEX(T15, SG_W, SG_H, RGBA16F)
+TEX(T16, SG_W, SG_H, RGBA16F)
+TEX(T17, SG_W, SG_H, RGBA16F)
+TEX(T18, SG_W, SG_H, RGBA16F)
+TEX(T19, SG_W, SG_H, RGBA16F)
+TEX(T20, SG_W, SG_H, RGBA16F)
+TEX(T21, SG_W, SG_H, RGBA16F)
+TEX(T22, SG_W, SG_H, RGBA16F)
+TEX(T23, SG_W, SG_H, RGBA16F)
+TEX(T24, SG_W, SG_H, RGBA16F)
+TEX(T25, SG_W, SG_H, RGBA16F)
+TEX(T26, SG_W, SG_H, RGBA16F)
+TEX(T27, SG_W, SG_H, RGBA16F)
+TEX(T28, SG_W, SG_H, RGBA16F)
+TEX(T29, SG_W, SG_H, RGBA16F)
+TEX(T30, SG_W, SG_H, RGBA16F)
+TEX(T31, SG_W, SG_H, RGBA16F)
+TEX(Cl, SG_W, SG_H, RGBA8)
+TEX(P0, HW, HH, RGBA8)
+TEX(P1, HW, HH, RGBA8)
+TEX(P2, HW, HH, RGBA8)
+TEX(Vo, BUFFER_WIDTH, BUFFER_HEIGHT, RGBA8)
+LIN(Vo)
+#if SG_LITE
+#include "SpriteGlass_Vs.fxh"
+#else
+#include "SpriteGlass_Ve.fxh"
+#endif
+// Chances that this quarter-pixel spot belongs to each of the 9 game pixels around it
+void ProbPS(ARGS, out float4 o0 : SV_Target0, out float4 o1 : SV_Target1, out float4 o2 : SV_Target2) { int2 h = int2(pos.xy), c = h / 4, s = h - c * 4; float4 m = float4(s.x == 0 ? 1.0 : 0.0, s.x == 1 ? 1.0 : 0.0, s.x == 2 ? 1.0 : 0.0, s.x == 3 ? 1.0 : 0.0); float3 a, b, d;
+ if (s.y == 0) { a = float3(dot(tex2Dfetch(T0, c, 0), m), dot(tex2Dfetch(T1, c, 0), m), dot(tex2Dfetch(T2, c, 0), m)); b = float3(dot(tex2Dfetch(T3, c, 0), m), 0.0, dot(tex2Dfetch(T4, c, 0), m)); d = float3(dot(tex2Dfetch(T5, c, 0), m), dot(tex2Dfetch(T6, c, 0), m), dot(tex2Dfetch(T7, c, 0), m)); }
+ else if (s.y == 1) { a = float3(dot(tex2Dfetch(T8, c, 0), m), dot(tex2Dfetch(T9, c, 0), m), dot(tex2Dfetch(T10, c, 0), m)); b = float3(dot(tex2Dfetch(T11, c, 0), m), 0.0, dot(tex2Dfetch(T12, c, 0), m)); d = float3(dot(tex2Dfetch(T13, c, 0), m), dot(tex2Dfetch(T14, c, 0), m), dot(tex2Dfetch(T15, c, 0), m)); }
+ else if (s.y == 2) { a = float3(dot(tex2Dfetch(T16, c, 0), m), dot(tex2Dfetch(T17, c, 0), m), dot(tex2Dfetch(T18, c, 0), m)); b = float3(dot(tex2Dfetch(T19, c, 0), m), 0.0, dot(tex2Dfetch(T20, c, 0), m)); d = float3(dot(tex2Dfetch(T21, c, 0), m), dot(tex2Dfetch(T22, c, 0), m), dot(tex2Dfetch(T23, c, 0), m)); }
+ else { a = float3(dot(tex2Dfetch(T24, c, 0), m), dot(tex2Dfetch(T25, c, 0), m), dot(tex2Dfetch(T26, c, 0), m)); b = float3(dot(tex2Dfetch(T27, c, 0), m), 0.0, dot(tex2Dfetch(T28, c, 0), m)); d = float3(dot(tex2Dfetch(T29, c, 0), m), dot(tex2Dfetch(T30, c, 0), m), dot(tex2Dfetch(T31, c, 0), m)); }
+ float t = max(max(mx3(a), mx3(b)), mx3(d)); a = exp(a - t); b = exp(b - t); d = exp(d - t); t = 1.0 / (dot(a, 1.0.xxx) + dot(b, 1.0.xxx) + dot(d, 1.0.xxx)); o0 = float4(a * t, 1.0); o1 = float4(b * t, 1.0); o2 = float4(d * t, 1.0); }
+// Draws the shapes at the screen's own resolution: the colour with the most say wins outright, so edges are sharp curves, while similar tones blend softly
+#define SIM(d,k) max(1.0 - (d) * (k), 0.0)
+float4 DrawPS(ARGS) : SV_Target { float2 u = (pos.xy - float2(SG_RX, SG_RY)) / float2(SG_RW, SG_RH); if (any(u < 0.0) || any(u >= 1.0)) return float4(0,0,0,1);
+ float2 g = u * float2(HS) - 0.5; int2 b = int2(floor(g)), z = int2(floor(float2(b) / 4.0)) - 1; float2 f = g - float2(b), l = u * float2(NS) - 0.5 - float2(z);
+ float3 c0 = N(Cl, z + int2(0,0)).rgb, c1 = N(Cl, z + int2(1,0)).rgb, c2 = N(Cl, z + int2(2,0)).rgb, c3 = N(Cl, z + int2(3,0)).rgb;
+ float3 c4 = N(Cl, z + int2(0,1)).rgb, c5 = N(Cl, z + int2(1,1)).rgb, c6 = N(Cl, z + int2(2,1)).rgb, c7 = N(Cl, z + int2(3,1)).rgb;
+ float3 c8 = N(Cl, z + int2(0,2)).rgb, c9 = N(Cl, z + int2(1,2)).rgb, c10 = N(Cl, z + int2(2,2)).rgb, c11 = N(Cl, z + int2(3,2)).rgb;
+ float3 c12 = N(Cl, z + int2(0,3)).rgb, c13 = N(Cl, z + int2(1,3)).rgb, c14 = N(Cl, z + int2(2,3)).rgb, c15 = N(Cl, z + int2(3,3)).rgb;
+ float3 lo = min(min(min(c0,c1),min(c2,c3)),min(min(c4,c5),min(c6,c7))), hi = max(max(max(c0,c1),max(c2,c3)),max(max(c4,c5),max(c6,c7))); lo = min(lo, min(min(min(c8,c9),min(c10,c11)),min(min(c12,c13),min(c14,c15)))); hi = max(hi, max(max(max(c8,c9),max(c10,c11)),max(max(c12,c13),max(c14,c15))));
+ if (mx3(hi - lo) < 0.012) return float4(c5, 1.0);
+ float4 m0 = 0.0.xxxx, m1 = m0, m2 = m0, m3 = m0; float3 p, q, r;
+ { int2 s = clamp(b + int2(0,0), int2(0,0), HS - 1), k = s / 4 - 1 - z; float w = (1.0 - f.x) * (1.0 - f.y); p = tex2Dfetch(P0, s, 0).rgb * w; q = tex2Dfetch(P1, s, 0).rgb * w; r = tex2Dfetch(P2, s, 0).rgb * w; float4 A = k.x > 0 ? float4(0.0, p) : float4(p, 0.0), B = k.x > 0 ? float4(0.0, q) : float4(q, 0.0), D = k.x > 0 ? float4(0.0, r) : float4(r, 0.0); if (k.y > 0) { m1 += A; m2 += B; m3 += D; } else { m0 += A; m1 += B; m2 += D; } }
+ { int2 s = clamp(b + int2(1,0), int2(0,0), HS - 1), k = s / 4 - 1 - z; float w = f.x * (1.0 - f.y); p = tex2Dfetch(P0, s, 0).rgb * w; q = tex2Dfetch(P1, s, 0).rgb * w; r = tex2Dfetch(P2, s, 0).rgb * w; float4 A = k.x > 0 ? float4(0.0, p) : float4(p, 0.0), B = k.x > 0 ? float4(0.0, q) : float4(q, 0.0), D = k.x > 0 ? float4(0.0, r) : float4(r, 0.0); if (k.y > 0) { m1 += A; m2 += B; m3 += D; } else { m0 += A; m1 += B; m2 += D; } }
+ { int2 s = clamp(b + int2(0,1), int2(0,0), HS - 1), k = s / 4 - 1 - z; float w = (1.0 - f.x) * f.y; p = tex2Dfetch(P0, s, 0).rgb * w; q = tex2Dfetch(P1, s, 0).rgb * w; r = tex2Dfetch(P2, s, 0).rgb * w; float4 A = k.x > 0 ? float4(0.0, p) : float4(p, 0.0), B = k.x > 0 ? float4(0.0, q) : float4(q, 0.0), D = k.x > 0 ? float4(0.0, r) : float4(r, 0.0); if (k.y > 0) { m1 += A; m2 += B; m3 += D; } else { m0 += A; m1 += B; m2 += D; } }
+ { int2 s = clamp(b + int2(1,1), int2(0,0), HS - 1), k = s / 4 - 1 - z; float w = f.x * f.y; p = tex2Dfetch(P0, s, 0).rgb * w; q = tex2Dfetch(P1, s, 0).rgb * w; r = tex2Dfetch(P2, s, 0).rgb * w; float4 A = k.x > 0 ? float4(0.0, p) : float4(p, 0.0), B = k.x > 0 ? float4(0.0, q) : float4(q, 0.0), D = k.x > 0 ? float4(0.0, r) : float4(r, 0.0); if (k.y > 0) { m1 += A; m2 += B; m3 += D; } else { m0 += A; m1 += B; m2 += D; } }
+ float4 r0 = float4(c0.r, c1.r, c2.r, c3.r);
+ float4 r1 = float4(c4.r, c5.r, c6.r, c7.r);
+ float4 r2 = float4(c8.r, c9.r, c10.r, c11.r);
+ float4 r3 = float4(c12.r, c13.r, c14.r, c15.r);
+ float4 g0 = float4(c0.g, c1.g, c2.g, c3.g);
+ float4 g1 = float4(c4.g, c5.g, c6.g, c7.g);
+ float4 g2 = float4(c8.g, c9.g, c10.g, c11.g);
+ float4 g3 = float4(c12.g, c13.g, c14.g, c15.g);
+ float4 b0 = float4(c0.b, c1.b, c2.b, c3.b);
+ float4 b1 = float4(c4.b, c5.b, c6.b, c7.b);
+ float4 b2 = float4(c8.b, c9.b, c10.b, c11.b);
+ float4 b3 = float4(c12.b, c13.b, c14.b, c15.b);
+ float4 gx = exp(-1.3 * (l.x - float4(0,1,2,3)) * (l.x - float4(0,1,2,3))), gy = exp(-1.3 * (l.y - float4(0,1,2,3)) * (l.y - float4(0,1,2,3)));
+ float s0 = 0.0; float3 q0 = c0; if (m0[0] > 0.03) { float3 c = c0; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s0 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q0 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s1 = 0.0; float3 q1 = c1; if (m0[1] > 0.03) { float3 c = c1; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s1 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q1 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s2 = 0.0; float3 q2 = c2; if (m0[2] > 0.03) { float3 c = c2; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s2 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q2 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s3 = 0.0; float3 q3 = c3; if (m0[3] > 0.03) { float3 c = c3; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s3 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q3 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s4 = 0.0; float3 q4 = c4; if (m1[0] > 0.03) { float3 c = c4; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s4 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q4 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s5 = 0.0; float3 q5 = c5; if (m1[1] > 0.03) { float3 c = c5; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s5 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q5 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s6 = 0.0; float3 q6 = c6; if (m1[2] > 0.03) { float3 c = c6; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s6 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q6 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s7 = 0.0; float3 q7 = c7; if (m1[3] > 0.03) { float3 c = c7; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s7 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q7 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s8 = 0.0; float3 q8 = c8; if (m2[0] > 0.03) { float3 c = c8; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s8 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q8 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s9 = 0.0; float3 q9 = c9; if (m2[1] > 0.03) { float3 c = c9; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s9 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q9 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s10 = 0.0; float3 q10 = c10; if (m2[2] > 0.03) { float3 c = c10; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s10 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q10 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s11 = 0.0; float3 q11 = c11; if (m2[3] > 0.03) { float3 c = c11; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s11 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q11 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s12 = 0.0; float3 q12 = c12; if (m3[0] > 0.03) { float3 c = c12; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s12 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q12 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s13 = 0.0; float3 q13 = c13; if (m3[1] > 0.03) { float3 c = c13; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s13 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q13 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s14 = 0.0; float3 q14 = c14; if (m3[2] > 0.03) { float3 c = c14; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s14 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q14 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float s15 = 0.0; float3 q15 = c15; if (m3[3] > 0.03) { float3 c = c15; float4 d0 = (r0-c.r)*(r0-c.r)+(g0-c.g)*(g0-c.g)+(b0-c.b)*(b0-c.b); float4 d1 = (r1-c.r)*(r1-c.r)+(g1-c.g)*(g1-c.g)+(b1-c.b)*(b1-c.b); float4 d2 = (r2-c.r)*(r2-c.r)+(g2-c.g)*(g2-c.g)+(b2-c.b)*(b2-c.b); float4 d3 = (r3-c.r)*(r3-c.r)+(g3-c.g)*(g3-c.g)+(b3-c.b)*(b3-c.b); s15 = dot(m0, SIM(d0, 35.0)) + dot(m1, SIM(d1, 35.0)) + dot(m2, SIM(d2, 35.0)) + dot(m3, SIM(d3, 35.0)); d0 = SIM(d0, SG_BLEND_Q); d0 = d0 * d0 * gx * gy[0]; d1 = SIM(d1, SG_BLEND_Q); d1 = d1 * d1 * gx * gy[1]; d2 = SIM(d2, SG_BLEND_Q); d2 = d2 * d2 * gx * gy[2]; d3 = SIM(d3, SG_BLEND_Q); d3 = d3 * d3 * gx * gy[3]; q15 = float3(dot(d0, r0) + dot(d1, r1) + dot(d2, r2) + dot(d3, r3), dot(d0, g0) + dot(d1, g1) + dot(d2, g2) + dot(d3, g3), dot(d0, b0) + dot(d1, b1) + dot(d2, b2) + dot(d3, b3)) / (dot(d0, 1.0.xxxx) + dot(d1, 1.0.xxxx) + dot(d2, 1.0.xxxx) + dot(d3, 1.0.xxxx)); }
+ float t = max(max(max(max(max(max(max(max(max(max(max(max(max(max(max(s0, s1), s2), s3), s4), s5), s6), s7), s8), s9), s10), s11), s12), s13), s14), s15), w, W = 0.0; float3 c = float3(0,0,0);
+ w = m0[0] > 0.03 ? m0[0] * exp(9.0 * (s0 - t)) : 0.0; c += w * q0; W += w;
+ w = m0[1] > 0.03 ? m0[1] * exp(9.0 * (s1 - t)) : 0.0; c += w * q1; W += w;
+ w = m0[2] > 0.03 ? m0[2] * exp(9.0 * (s2 - t)) : 0.0; c += w * q2; W += w;
+ w = m0[3] > 0.03 ? m0[3] * exp(9.0 * (s3 - t)) : 0.0; c += w * q3; W += w;
+ w = m1[0] > 0.03 ? m1[0] * exp(9.0 * (s4 - t)) : 0.0; c += w * q4; W += w;
+ w = m1[1] > 0.03 ? m1[1] * exp(9.0 * (s5 - t)) : 0.0; c += w * q5; W += w;
+ w = m1[2] > 0.03 ? m1[2] * exp(9.0 * (s6 - t)) : 0.0; c += w * q6; W += w;
+ w = m1[3] > 0.03 ? m1[3] * exp(9.0 * (s7 - t)) : 0.0; c += w * q7; W += w;
+ w = m2[0] > 0.03 ? m2[0] * exp(9.0 * (s8 - t)) : 0.0; c += w * q8; W += w;
+ w = m2[1] > 0.03 ? m2[1] * exp(9.0 * (s9 - t)) : 0.0; c += w * q9; W += w;
+ w = m2[2] > 0.03 ? m2[2] * exp(9.0 * (s10 - t)) : 0.0; c += w * q10; W += w;
+ w = m2[3] > 0.03 ? m2[3] * exp(9.0 * (s11 - t)) : 0.0; c += w * q11; W += w;
+ w = m3[0] > 0.03 ? m3[0] * exp(9.0 * (s12 - t)) : 0.0; c += w * q12; W += w;
+ w = m3[1] > 0.03 ? m3[1] * exp(9.0 * (s13 - t)) : 0.0; c += w * q13; W += w;
+ w = m3[2] > 0.03 ? m3[2] * exp(9.0 * (s14 - t)) : 0.0; c += w * q14; W += w;
+ w = m3[3] > 0.03 ? m3[3] * exp(9.0 * (s15 - t)) : 0.0; c += w * q15; W += w;
+ return float4(c / max(W, 1e-5), 1.0); }
+#endif
 #if SG_AUX
 // Reads the scene: body shading, who is a character, the game's own flat shadow, and what glows
 TEX(E0, SG_W, SG_H, RGBA16F)
@@ -244,6 +354,11 @@ float4 EdD(ARGS) : SV_Target { float2 p = pos.xy; float4 a = Hf(F3, int2(p)); fl
 #define RES PIC
 #endif
 #define RESN HS
+#if SG_STYLE == 3
+float3 RS(float2 u) { return tex2Dlod(VoL, float4((float2(SG_RX, SG_RY) + clamp(u, 0.0, 1.0) * float2(SG_RW, SG_RH)) / float2(BUFFER_WIDTH, BUFFER_HEIGHT),0,0)).rgb; }
+#else
+float3 RS(float2 u) { return tex2Dlod(RES, float4(u,0,0)).rgb; }
+#endif
 
 #if SG_AUX
 TEX(S0, SG_W, SG_H, RGBA16F)
@@ -317,8 +432,8 @@ LIN(W1)
 float4 LabPS(ARGS) : SV_Target { float3 q = lab(N(Lo, int2(pos.xy)).rgb); float c = length(q.yz), e = smoothstep(0.05, 0.09, c) * step(0.35, q.x) * step(0.0, q.z) * step(q.y, q.z * 1.2); return float4(float3(q.yz / max(c, 0.01), 1.0) * e, 1.0); }
 float4 NearPS(ARGS) : SV_Target { int2 c = int2(pos.xy); float3 s = float3(0,0,0); for (int y = -8; y <= 8; y += 2) for (int x = -8; x <= 8; x += 2) s += N(W0, c + int2(x,y)).xyz * exp(-float(x*x+y*y) / 40.0) * 0.2; return float4(s, 1.0); }
 // Realistic colours: pale tints fall towards neutral, midtones deepen, yellow-greens turn olive, blues soften but stay light
-float3 tone(float3 s, float2 u, float K) { float3 g = float3(0,0,0), md = float3(0,0,0); float gw = 0.0; float2 S = 1.0 / float2(HS); md = (tex2Dlod(RES, float4(u + S * 1.5,0,0)).rgb + tex2Dlod(RES, float4(u - S * 1.5,0,0)).rgb + tex2Dlod(RES, float4(u + S * float2(1.5,-1.5),0,0)).rgb + tex2Dlod(RES, float4(u + S * float2(-1.5,1.5),0,0)).rgb) * 0.25;
- for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { float3 q = tex2Dlod(RES, float4(u + 2.2 * float2(x,y) * S,0,0)).rgb, d = q - md; float e = exp(-float(x*x+y*y) / 3.3 - dot(d,d) / 0.06); g += q * e; gw += e; }
+float3 tone(float3 s, float2 u, float K) { float3 g = float3(0,0,0), md = float3(0,0,0); float gw = 0.0; float2 S = 1.0 / float2(HS); md = (RS(u + S * 1.5) + RS(u - S * 1.5) + RS(u + S * float2(1.5,-1.5)) + RS(u + S * float2(-1.5,1.5))) * 0.25;
+ for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { float3 q = RS(u + 2.2 * float2(x,y) * S), d = q - md; float e = exp(-float(x*x+y*y) / 3.3 - dot(d,d) / 0.06); g += q * e; gw += e; }
  float3 z = lab(s), z0 = lab(g / gw), nr = tex2Dlod(W1L, float4(u,0,0)).xyz; float ar = nr.z > 0.4 ? degrees(atan2(nr.y, nr.x)) : 109.0, L0 = z.x, L = z0.x; float2 a0 = z.yz, a = z0.yz;
  float C = length(a), h = degrees(atan2(a.y, a.x + 1e-7)), st = smoothstep(0.07, 0.17, C), blue = hump(h, 240.0, 75.0), warm = hump(h, 58.0, 34.0), lime = hump(h, 109.0, lerp(36.0, 21.0, smoothstep(0.6, 0.85, L))) * smoothstep(0.175, 0.145, C) * smoothstep(86.0, 95.0, ar), pink = hump(h, 5.0, 45.0), sk = smoothstep(95.0, 86.0, ar);
  float skin = max(warm, sk * hump(h, 100.0, 40.0) * smoothstep(0.17, 0.12, C)) * smoothstep(0.68, 0.82, L) * smoothstep(0.03, 0.06, C), olive = lime * smoothstep(0.045, 0.08, C);
@@ -350,15 +465,20 @@ float3 erf3(float3 x) { float3 a = abs(x), t = 1.0 / (1.0 + 0.47047 * a); return
 float3 crt(float3 c, float y, float px) { float3 l = pow(saturate(c), 2.2), w = lerp(0.62, lerp(0.24, 0.46, sqrt(saturate(l))), SG_SCAN_K), s = float3(0,0,0); float d = frac(y) - 0.5, h = px * 0.5; for (int i = -1; i <= 1; i++) { float o = d - float(i); s += erf3((o + h) / w) - erf3((o - h) / w); }
  float3 k = s * 0.8862269 * w / px / (1.7724539 * w); k = k * lerp(1.0, 1.18, SG_SCAN_K); float3 r = l * k; float over = max(mx3(r) - 1.0, 0.0); return pow(saturate(r + over * 0.35), 0.4545455); }
 #endif
-float3 RS(float2 u) { return tex2Dlod(RES, float4(u,0,0)).rgb; }
 float4 ShowPS(ARGS) : SV_Target { float2 R = float2(SG_RW, SG_RH), u = (pos.xy - float2(SG_RX, SG_RY)) / R; float4 back = tex2Dfetch(Back, int2(pos.xy), 0); if (any(u < 0.0) || any(u >= 1.0)) return back;
- float2 st = float2(RESN) / R; float3 c; if (max(st.x, st.y) > 1.05) { c = float3(0,0,0); for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) c += RS(u + (float2(x,y) - 1.0) / 3.0 / R); c /= 9.0; } else c = cub(u);
+ float2 st = float2(RESN) / R; float3 c; if (max(st.x, st.y) > 1.05) { c = float3(0,0,0); for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) c += RS(u + (float2(x,y) - 1.0) / 3.0 / R); c /= 9.0; }
+ #if SG_STYLE == 3
+ c = tex2Dfetch(Vo, int2(pos.xy), 0).rgb;
+ #else
+ else c = cub(u);
+ #endif
  float2 e = max(1.5 / float2(RESN), 1.0 / R); float3 a = RS(u-float2(e.x,0)), b = RS(u+float2(e.x,0)), d = RS(u-float2(0,e.y)), f = RS(u+float2(0,e.y)), lo = min(min(a,b),min(d,min(f,c))), hi = max(max(a,b),max(d,max(f,c))), c0 = c;
 #if SG_STYLE == 0
  c = clamp(c + 0.8 * SG_SHARP * (c - (a+b+d+f) * 0.25), lo, hi);
  #if SG_FORM
  float fk = tex2Dlod(FoL, float4(u,0,0)).r * SG_FORM_K; c = lerp(c, c * lerp(float3(0.62,0.62,0.62), c / (mx3(c) + 0.05), 0.28), saturate(fk));
  #endif
+#elif SG_STYLE == 3
 #else
  float3 ws = float3(0,0,0); for (int i = 0; i < 6; i++) { float t = float(i) * 1.0472; ws += RS(u + float2(cos(t), sin(t)) * 5.5 / float2(HS)) / 6.0; } float K = SG_SHARP * (SG_STYLE == 1 ? 0.7 : 2.0);
  #if SG_FOCUS
@@ -464,6 +584,74 @@ technique SpriteGlass {
  pass { VertexShader = VS; PixelShader = Ar7; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; RenderTarget4 = A4T; }
  pass { VertexShader = VS; PixelShader = ArT0; RenderTarget0 = T0T; RenderTarget1 = T1T; RenderTarget2 = T2T; RenderTarget3 = T3T; RenderTarget4 = T4T; RenderTarget5 = T5T; }
  pass { VertexShader = VS; PixelShader = ArT1; RenderTarget0 = T6T; RenderTarget1 = T7T; RenderTarget2 = T8T; RenderTarget3 = T9T; RenderTarget4 = T10T; RenderTarget5 = T11T; }
+#elif SG_STYLE == 3
+#if SG_LITE
+ pass { VertexShader = VS; PixelShader = VsH_0; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; }
+ pass { VertexShader = VS; PixelShader = Vs0_0; RenderTarget0 = B0T; RenderTarget1 = B1T; RenderTarget2 = B2T; RenderTarget3 = B3T; }
+ pass { VertexShader = VS; PixelShader = Vs1_0; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; }
+ pass { VertexShader = VS; PixelShader = Vs2_0; RenderTarget0 = B0T; RenderTarget1 = B1T; RenderTarget2 = B2T; RenderTarget3 = B3T; }
+ pass { VertexShader = VS; PixelShader = Vs3_0; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; }
+ pass { VertexShader = VS; PixelShader = Vs4_0; RenderTarget0 = B0T; RenderTarget1 = B1T; RenderTarget2 = B2T; RenderTarget3 = B3T; }
+ pass { VertexShader = VS; PixelShader = Vs5_0; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; }
+ pass { VertexShader = VS; PixelShader = Vs6_0; RenderTarget0 = B0T; RenderTarget1 = B1T; RenderTarget2 = B2T; RenderTarget3 = B3T; }
+ pass { VertexShader = VS; PixelShader = VsT0; RenderTarget0 = T0T; RenderTarget1 = T1T; RenderTarget2 = T2T; RenderTarget3 = T3T; RenderTarget4 = T4T; RenderTarget5 = T5T; RenderTarget6 = T6T; RenderTarget7 = T7T; }
+ pass { VertexShader = VS; PixelShader = VsT1; RenderTarget0 = T8T; RenderTarget1 = T9T; RenderTarget2 = T10T; RenderTarget3 = T11T; RenderTarget4 = T12T; RenderTarget5 = T13T; RenderTarget6 = T14T; RenderTarget7 = T15T; }
+ pass { VertexShader = VS; PixelShader = VsT2; RenderTarget0 = T16T; RenderTarget1 = T17T; RenderTarget2 = T18T; RenderTarget3 = T19T; RenderTarget4 = T20T; RenderTarget5 = T21T; RenderTarget6 = T22T; RenderTarget7 = T23T; }
+ pass { VertexShader = VS; PixelShader = VsT3; RenderTarget0 = T24T; RenderTarget1 = T25T; RenderTarget2 = T26T; RenderTarget3 = T27T; RenderTarget4 = T28T; RenderTarget5 = T29T; RenderTarget6 = T30T; RenderTarget7 = T31T; }
+ pass { VertexShader = VS; PixelShader = VsT4; RenderTarget0 = ClT; }
+#else
+ pass { VertexShader = VS; PixelShader = VeH_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = VeH_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = VeH_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = VeH_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = Ve0_0; RenderTarget0 = B0T; RenderTarget1 = B1T; }
+ pass { VertexShader = VS; PixelShader = Ve0_2; RenderTarget0 = B2T; RenderTarget1 = B3T; }
+ pass { VertexShader = VS; PixelShader = Ve0_4; RenderTarget0 = B4T; RenderTarget1 = B5T; }
+ pass { VertexShader = VS; PixelShader = Ve0_6; RenderTarget0 = B6T; RenderTarget1 = B7T; }
+ pass { VertexShader = VS; PixelShader = Ve1_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = Ve1_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = Ve1_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = Ve1_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = Ve2_0; RenderTarget0 = B0T; RenderTarget1 = B1T; }
+ pass { VertexShader = VS; PixelShader = Ve2_2; RenderTarget0 = B2T; RenderTarget1 = B3T; }
+ pass { VertexShader = VS; PixelShader = Ve2_4; RenderTarget0 = B4T; RenderTarget1 = B5T; }
+ pass { VertexShader = VS; PixelShader = Ve2_6; RenderTarget0 = B6T; RenderTarget1 = B7T; }
+ pass { VertexShader = VS; PixelShader = Ve3_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = Ve3_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = Ve3_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = Ve3_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = Ve4_0; RenderTarget0 = B0T; RenderTarget1 = B1T; }
+ pass { VertexShader = VS; PixelShader = Ve4_2; RenderTarget0 = B2T; RenderTarget1 = B3T; }
+ pass { VertexShader = VS; PixelShader = Ve4_4; RenderTarget0 = B4T; RenderTarget1 = B5T; }
+ pass { VertexShader = VS; PixelShader = Ve4_6; RenderTarget0 = B6T; RenderTarget1 = B7T; }
+ pass { VertexShader = VS; PixelShader = Ve5_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = Ve5_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = Ve5_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = Ve5_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = Ve6_0; RenderTarget0 = B0T; RenderTarget1 = B1T; }
+ pass { VertexShader = VS; PixelShader = Ve6_2; RenderTarget0 = B2T; RenderTarget1 = B3T; }
+ pass { VertexShader = VS; PixelShader = Ve6_4; RenderTarget0 = B4T; RenderTarget1 = B5T; }
+ pass { VertexShader = VS; PixelShader = Ve6_6; RenderTarget0 = B6T; RenderTarget1 = B7T; }
+ pass { VertexShader = VS; PixelShader = Ve7_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = Ve7_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = Ve7_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = Ve7_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = Ve8_0; RenderTarget0 = B0T; RenderTarget1 = B1T; }
+ pass { VertexShader = VS; PixelShader = Ve8_2; RenderTarget0 = B2T; RenderTarget1 = B3T; }
+ pass { VertexShader = VS; PixelShader = Ve8_4; RenderTarget0 = B4T; RenderTarget1 = B5T; }
+ pass { VertexShader = VS; PixelShader = Ve8_6; RenderTarget0 = B6T; RenderTarget1 = B7T; }
+ pass { VertexShader = VS; PixelShader = Ve9_0; RenderTarget0 = A0T; RenderTarget1 = A1T; }
+ pass { VertexShader = VS; PixelShader = Ve9_2; RenderTarget0 = A2T; RenderTarget1 = A3T; }
+ pass { VertexShader = VS; PixelShader = Ve9_4; RenderTarget0 = A4T; RenderTarget1 = A5T; }
+ pass { VertexShader = VS; PixelShader = Ve9_6; RenderTarget0 = A6T; RenderTarget1 = A7T; }
+ pass { VertexShader = VS; PixelShader = VeT0; RenderTarget0 = T0T; RenderTarget1 = T1T; RenderTarget2 = T2T; RenderTarget3 = T3T; RenderTarget4 = T4T; RenderTarget5 = T5T; RenderTarget6 = T6T; RenderTarget7 = T7T; }
+ pass { VertexShader = VS; PixelShader = VeT1; RenderTarget0 = T8T; RenderTarget1 = T9T; RenderTarget2 = T10T; RenderTarget3 = T11T; RenderTarget4 = T12T; RenderTarget5 = T13T; RenderTarget6 = T14T; RenderTarget7 = T15T; }
+ pass { VertexShader = VS; PixelShader = VeT2; RenderTarget0 = T16T; RenderTarget1 = T17T; RenderTarget2 = T18T; RenderTarget3 = T19T; RenderTarget4 = T20T; RenderTarget5 = T21T; RenderTarget6 = T22T; RenderTarget7 = T23T; }
+ pass { VertexShader = VS; PixelShader = VeT3; RenderTarget0 = T24T; RenderTarget1 = T25T; RenderTarget2 = T26T; RenderTarget3 = T27T; RenderTarget4 = T28T; RenderTarget5 = T29T; RenderTarget6 = T30T; RenderTarget7 = T31T; }
+ pass { VertexShader = VS; PixelShader = VeT4; RenderTarget0 = ClT; }
+#endif
+ pass { VertexShader = VS; PixelShader = ProbPS; RenderTarget0 = P0T; RenderTarget1 = P1T; RenderTarget2 = P2T; }
+ pass { VertexShader = VS; PixelShader = DrawPS; RenderTarget0 = VoT; }
 #else
  pass { VertexShader = VS; PixelShader = PhH; RenderTarget0 = A0T; RenderTarget1 = A1T; RenderTarget2 = A2T; RenderTarget3 = A3T; }
  pass { VertexShader = VS; PixelShader = Ph0; RenderTarget0 = B0T; RenderTarget1 = B1T; RenderTarget2 = B2T; RenderTarget3 = B3T; }
@@ -477,7 +665,9 @@ technique SpriteGlass {
  pass { VertexShader = VS; PixelShader = PhT0; RenderTarget0 = T0T; RenderTarget1 = T1T; RenderTarget2 = T2T; RenderTarget3 = T3T; RenderTarget4 = T4T; RenderTarget5 = T5T; }
  pass { VertexShader = VS; PixelShader = PhT1; RenderTarget0 = T6T; RenderTarget1 = T7T; RenderTarget2 = T8T; RenderTarget3 = T9T; RenderTarget4 = T10T; RenderTarget5 = T11T; }
 #endif
+#if SG_STYLE != 3
  pass { VertexShader = VS; PixelShader = ShufPS; RenderTarget0 = HiT; }
+#endif
 #if SG_STYLE == 0 && SG_FORM
  pass { VertexShader = VS; PixelShader = Rg0; RenderTarget0 = R0T; }
  pass { VertexShader = VS; PixelShader = Rg1; RenderTarget0 = R1T; }

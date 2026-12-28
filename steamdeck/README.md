@@ -1,4 +1,4 @@
-# SpriteGlass for Steam Deck (test version 0.2.2)
+# SpriteGlass for Steam Deck (test version 0.3.0)
 
 For the Steam Deck and other handhelds running SteamOS, such as the Legion Go 2. Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
 
@@ -29,8 +29,13 @@ Tap it, or press "Update now" at the bottom of the menu, and confirm in Decky's 
 are kept. You can turn the checks off with "Tell me about updates".
 
 ## Styles and effects
-- **Drawn pixel art, Illustrated, Digitised:** each has its own small network.
-- **Shadows, Realistic colours, Crisp edges, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style.
+- **Clean vector** (the default): turns stepped pixel art into clean, curved, sharp-edged shapes, drawn at your screen's
+  own resolution. For every spot it works out which of the game's own colours belongs there, so nothing goes blurry.
+  "Smooth shading" goes from flat cartoon fills (0) to soft gradients (100). "Faster version" uses a smaller network;
+  the Steam Deck always uses that one.
+- **Digitised:** for games with filmed actors, such as Mortal Kombat.
+- **Illustrated, Soft pixel art:** the older looks.
+- **Shadows, Realistic colours, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style. Leave them at 0 for the cleanest picture.
 - **Film grain, Vintage noise, Character focus:** Digitised only.
 - **Estimated load** is worked out with each chip's own graphics driver, not measured on a real device.
   It knows the Steam Deck, Ryzen Z2 Extreme (Legion Go 2) and Ryzen Z1 Extreme / Z2.
@@ -43,7 +48,7 @@ are kept. You can turn the checks off with "Tell me about updates".
 - Clean-up, colour restoration and crisp text have no sliders because the networks do them already.
 
 ## If something goes wrong
-- Slow: lower Shadows to zero, then turn off Clean outlines.
+- Slow: turn on Faster version and set Shadows to zero.
 - The screen may freeze for a few seconds when you switch the filter on or change a setting,
   while the Deck prepares it.
 - If the screen goes black or Steam restarts: the filter only runs while a game with it switched on
