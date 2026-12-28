@@ -1,0 +1,7 @@
+{
+  "name": "SpriteGlass",
+  "author": "SpriteGlass",
+  "flags": [],
+  "api_version": 1,
+  "publish": { "tags": ["graphics", "retro"], "description": "Clean lines, smooth gradients and film grain for old games, live, over any emulator", "image": "" }
+}

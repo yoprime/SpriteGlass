@@ -1,0 +1,69 @@
+<!doctype html><meta charset=utf-8><title>SpriteGlass</title>
+<style>
+:root{color-scheme:dark;--bg:#15171c;--card:#1f232b;--line:#323844;--ink:#eef0f4;--dim:#a3abba;--go:#ffd23e}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+h2{font-size:14px;margin:20px 0 8px}button,select,input{font:inherit;color:inherit}
+#top{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:10px;padding:12px 14px}#top div{flex:1;min-width:0}#ttl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#st{color:var(--dim);font-size:13px}
+.b{background:#2c323d;border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}.b:hover{background:#38404e}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px;cursor:pointer}.seg b{display:block}.seg span{color:var(--dim);font-size:12.5px}.seg [aria-pressed=true]{border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go)}
+#wins{display:grid;grid-template-columns:1fr 1fr;gap:8px}#wins button{padding:0;background:var(--card);border:1px solid var(--line);border-radius:9px;overflow:hidden;cursor:pointer;text-align:left}#wins button:hover{border-color:var(--go)}#wins img{display:block;width:100%;height:96px;object-fit:contain;background:#000}#wins span{display:block;padding:6px 9px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[hidden]{display:none!important}.row{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;margin:9px 0}.row input[type=range]{width:100%;accent-color:var(--go)}select,input[type=text]{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
+.h{display:flex;justify-content:space-between;align-items:center;margin-top:20px}.h h2{margin:0}.h+*{margin-top:8px}kbd{background:#2c323d;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:12px Consolas,monospace}p{color:var(--dim);margin:8px 0}summary{cursor:pointer;margin-top:18px;font-weight:600}.k{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;color:var(--dim)}
+</style>
+<div id=top><div><p id=ttl style="margin:0;color:var(--ink)">Filter is off</p><p id=st style="margin:0"></p></div><button class=b id=off hidden>Turn off</button></div>
+<h2>What kind of game?</h2>
+<div class=seg><button data-m=pixel><b>Drawn pixel art</b><span>Mario, Sonic, Metal Slug, most consoles</span></button><button data-m=art><b>Illustrated</b><span>Street Fighter, painted portraits, anime-style art</span></button><button data-m=photo><b>Digitised</b><span>Mortal Kombat, NBA Jam, pre-rendered sprites</span></button></div>
+<div class=h><h2>Pick your game window</h2><span><button class=b id=demo>Test game</button> <button class=b id=ref>Refresh</button></span></div>
+<div id=wins></div>
+<h2>Picture</h2>
+<div class=row><label for=layout>Show it</label><select id=layout><option value=full>Full screen<option value=place>On top of the game window</select></div>
+<div class=row><label for=aspect>Shape</label><select id=aspect><option value=auto>Same as the window<option>4:3<option value=3:4>3:4 (vertical arcade)<option>16:9</select></div>
+<div class=row id=realrow><label for=real>Realism</label><input type=range id=real min=0 max=1 step=.05></div>
+<div class=row id=grainrow><label for=grain>Film grain</label><input type=range id=grain min=0 max=1 step=.05></div>
+<div class=row id=vintrow><label for=vintage>Vintage noise</label><input type=range id=vintage min=0 max=1 step=.05></div>
+<p id=realtip>Realism is the heavy part. If the game feels slow, slide it to zero.</p>
+<div class=row><label for=strength>Neural strength</label><input type=range id=strength min=0 max=1 step=.05></div>
+<div class=row><label for=sharp>Sharpness</label><input type=range id=sharp min=0 max=1 step=.05></div>
+<div class=row id=textrow><label for=text>Crisp text</label><input type=range id=text min=0 max=1 step=.05></div>
+<div class=row id=linerow><label for=lines>Smooth lines</label><input type=range id=lines min=0 max=1 step=.05></div>
+<div class=row data-px><label for=ink>Ink outlines</label><input type=range id=ink min=0 max=1 step=.05></div>
+<div class=row data-px><label for=weight>Outline weight</label><input type=range id=weight min=0 max=1 step=.05></div>
+<div class=row data-px><label for=form>Form shading</label><input type=range id=form min=0 max=1 step=.05></div>
+<div class=row id=gradrow><label for=grad>Smooth gradients</label><input type=range id=grad min=0 max=1 step=.05></div>
+<div class=row><label for=lightStyle>Lighting</label><select id=lightStyle><option value=natural>Natural depth<option value=sunset>Sunset</select></div>
+<div class=row><label for=light>Lighting strength</label><input type=range id=light min=0 max=1 step=.05></div>
+<div class=row data-np><label for=clean>Clean-up</label><input type=range id=clean min=0 max=1 step=.05></div>
+<div class=row><label for=edge>Crisp edges</label><input type=range id=edge min=0 max=1 step=.05></div>
+<div class=row><label for=tone>Realistic colours</label><input type=range id=tone min=0 max=1 step=.05></div>
+<div class=row><label for=shade>Shadows</label><input type=range id=shade min=0 max=1 step=.05></div>
+<div class=row><label for=glow>Glow</label><input type=range id=glow min=0 max=1 step=.05></div>
+<div class=row data-art><label for=refine>Extra refinement</label><input type=range id=refine min=0 max=1 step=1></div>
+<div class=row data-ph><label for=restore>Colour restoration</label><input type=range id=restore min=0 max=1 step=.05></div>
+<div class=row data-ph><label for=focus>Character focus</label><input type=range id=focus min=0 max=1 step=.05></div>
+<div class=row><label for=motion>Smooth motion</label><input type=range id=motion min=0 max=1 step=.05></div>
+<div class=row><label for=scan>CRT scanlines</label><input type=range id=scan min=0 max=1 step=.05></div>
+<h2>Shortcuts while playing</h2>
+<div class=k><kbd>Alt+Shift+U</kbd><span>Filter the window you're in, on or off</span><kbd>Alt+Shift+C</kbd><span>Before / after split</span><kbd>Alt+Shift+M</kbd><span>Change game type</span><kbd>Alt+Shift+S</kbd><span>Smooth motion on or off</span><kbd>Alt+Shift+Q</kbd><span>Quit SpriteGlass</span></div>
+<details><summary>Advanced</summary>
+<div class=row><label for=native>Original resolution</label><input type=text id=native placeholder="auto, or e.g. 400x254"></div>
+<div class=row><label for=capture>Capture method</label><select id=capture><option value=screen>Screen (recommended)<option value=window>Game window only</select></div>
+<p>If the picture is black, try the other capture method. The game must be windowed or borderless, not exclusive full screen.</p></details>
+<script>
+const $ = i => document.getElementById(i); let st;
+function show(x) { st = x; $('ttl').textContent = x.on ? (x.title || 'Filter is on') : 'Filter is off'; $('st').textContent = x.on ? x.status : x.status === 'Off' ? 'Click a game below to start' : x.status; $('off').hidden = !x.on;
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === x.s.model));
+  document.querySelectorAll('[data-px]').forEach(e => e.hidden = x.s.model !== 'pixel');
+  document.querySelectorAll('[data-art]').forEach(e => e.hidden = x.s.model !== 'art');
+  document.querySelectorAll('[data-np]').forEach(e => e.hidden = x.s.model === 'pixel');
+  document.querySelectorAll('[data-ph]').forEach(e => e.hidden = x.s.model !== 'photo');
+  $('gradrow').hidden = $('linerow').hidden = x.s.model !== 'pixel';
+  $('vintrow').hidden = $('grainrow').hidden = $('realrow').hidden = $('realtip').hidden = x.s.model !== 'photo';
+  for (const k of ['lightStyle', 'layout', 'aspect', 'strength', 'sharp', 'grad', 'real', 'text', 'lines', 'ink', 'weight', 'form', 'grain', 'vintage', 'motion', 'clean', 'refine', 'edge', 'tone', 'glow', 'shade', 'restore', 'focus', 'light', 'scan', 'native', 'capture']) if (document.activeElement !== $(k) || $(k).type !== 'text') $(k).value = x.s[k]; }
+async function refresh() { const l = await sg.list(); $('wins').replaceChildren(...l.map(w => { const b = document.createElement('button'), i = new Image(), s = document.createElement('span'); i.src = w.thumb; i.alt = ''; s.textContent = w.title; b.title = w.title; b.append(i, s); b.onclick = () => sg.start({ id: w.id, hwnd: w.hwnd, title: w.title }); return b; })); if (!l.length) $('wins').textContent = 'No open windows found. Start your game, then press Refresh.'; }
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => sg.set({ model: b.dataset.m }));
+for (const k of ['strength', 'sharp', 'grad', 'real', 'text', 'lines', 'ink', 'weight', 'form', 'grain', 'vintage', 'motion', 'clean', 'refine', 'edge', 'tone', 'glow', 'shade', 'restore', 'focus', 'light', 'scan']) $(k).oninput = e => sg.set({ [k]: +e.target.value });
+for (const k of ['lightStyle', 'layout', 'aspect', 'capture']) $(k).onchange = e => sg.set({ [k]: e.target.value });
+$('native').onchange = e => { const v = e.target.value.trim().toLowerCase() || 'auto'; sg.set({ native: v }); };
+$('off').onclick = () => sg.stop(); $('ref').onclick = refresh; $('demo').onclick = () => { sg.demo(); setTimeout(refresh, 1200); };
+sg.onState(show); sg.init().then(show); refresh();
+</script>

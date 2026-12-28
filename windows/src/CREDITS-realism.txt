@@ -1,0 +1,5 @@
+The realism network is a 50/50 weight blend of 4xLSDIRCompact3 and 4xLSDIRCompactR3
+by Philip Hofmann (Phhofm / Helaman), converted to half precision.
+Source:  https://github.com/Phhofm/models/releases/tag/4xLSDIRCompact3
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Changes: the two were averaged and repackaged for WebGL2.

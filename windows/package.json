@@ -1,0 +1,10 @@
+{
+ "name": "spriteglass",
+ "productName": "SpriteGlass",
+ "version": "1.0.0",
+ "description": "Neural upscaling overlay for old games",
+ "main": "src/main.js",
+ "dependencies": {
+  "koffi": "3.5.1"
+ }
+}
