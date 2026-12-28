@@ -9,7 +9,7 @@ A live filter for old games. It sits on top of whatever you're playing and redra
 ## Download
 
 - **[Windows](downloads/SpriteGlass-Windows.zip?raw=true)**
-- **[Steam Deck](downloads/SpriteGlass-SteamDeck.zip?raw=true)** (version 0.2.1: updates itself from here, finds the game's pixels by itself, all three styles, Compare view, scanlines)
+- **[Steam Deck](downloads/SpriteGlass-SteamDeck.zip?raw=true)** (version 0.2.2, also for Legion Go 2 and other SteamOS handhelds: updates itself from here, finds the game's pixels by itself, all three styles, Compare view, scanlines)
 
 ## Versions
 

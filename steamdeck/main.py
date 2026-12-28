@@ -13,17 +13,32 @@ import decky
 FOLDER = Path(decky.DECKY_USER_HOME) / ".local/share/gamescope/reshade/Shaders"
 SHADERS = Path(decky.DECKY_PLUGIN_DIR) / "shaders"
 SETTINGS = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "games.json"
-VERSION = "0.2.1"   # must match src/index.tsx, so the menu can tell when an old copy is still running
+VERSION = "0.2.2"   # must match src/index.tsx, so the menu can tell when an old copy is still running
 STYLES = ("pixel", "art", "photo")
 SLIDERS = ("form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
 DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "pixel", "grad": True, "ink": True, "sunset": False,
            "form": 70, "sharp": 50, "edge": 0, "shadow": 0, "glow": 0, "tone": 0, "light": 0, "focus": 0, "grain": 0, "vint": 0, "scan": 0, "mask": 0,
            "auto": True, "grid": None}   # grid: where detection found the game, [screen w, h, x, y, w, h]
 
+CHIPS = {"0x163f": "deck", "0x1435": "deck", "0x150e": "z2x", "0x15bf": "z2", "0x1900": "z2", "0x1901": "z2"}   # graphics chips with a known speed
+
+
+def chip() -> str:
+    """Which handheld this is, going by its graphics chip. Only used for the estimated load."""
+    for f in sorted(Path("/sys/class/drm").glob("card*/device/device")):
+        try:
+            found = CHIPS.get(f.read_text().strip().lower())
+        except OSError:
+            continue
+        if found:
+            return found
+    return ""
+
 
 class Plugin:
     games: dict = {}
     app = ""
+    chip = ""
     check = False
     split = False
     count = 0
@@ -31,7 +46,7 @@ class Plugin:
 
     # ---- called from the menu ----
     async def get_state(self) -> dict:
-        return {"app": self.app, "settings": self._settings(), "check": self.check, "split": self.split, "version": VERSION}
+        return {"app": self.app, "settings": self._settings(), "check": self.check, "split": self.split, "version": VERSION, "chip": self.chip}
 
     async def game_changed(self, app: str) -> dict:
         self.app, self.check, self.split = str(app or ""), False, False
@@ -176,6 +191,7 @@ class Plugin:
 
     async def _main(self) -> None:
         self.lock = asyncio.Lock()
+        self.chip = chip()
         try:
             self.games = json.loads(SETTINGS.read_text())
         except (OSError, ValueError):

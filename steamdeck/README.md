@@ -1,6 +1,6 @@
-# SpriteGlass for Steam Deck (test version 0.2.1)
+# SpriteGlass for Steam Deck (test version 0.2.2)
 
-Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
+For the Steam Deck and other handhelds running SteamOS, such as the Legion Go 2. Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
 
 ## Install
 1. Install Decky Loader if you don't have it.
@@ -32,7 +32,8 @@ are kept. You can turn the checks off with "Tell me about updates".
 - **Drawn pixel art, Illustrated, Digitised:** each has its own small network.
 - **Shadows, Realistic colours, Crisp edges, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style.
 - **Film grain, Vintage noise, Character focus:** Digitised only.
-- **Estimated load** is worked out from the Deck's graphics driver, not measured on a real Deck.
+- **Estimated load** is worked out with each chip's own graphics driver, not measured on a real device.
+  It knows the Steam Deck, Ryzen Z2 Extreme (Legion Go 2) and Ryzen Z1 Extreme / Z2.
   Emulators need part of the 16.7 ms too, so aim for "Light" or "Moderate".
 
 ## Not in the Deck version

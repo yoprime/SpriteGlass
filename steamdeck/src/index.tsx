@@ -5,7 +5,7 @@ import { check, install, setAuto, update, watch } from "./update";
 import { Component, useEffect, useRef, useState } from "react";
 
 // Steam updates can hide or change its controls. A control that is missing or fails turns into a line of text, so the rest of the menu keeps working
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const { Router, staticClasses } = Steam;
 class Guard extends Component<{ name: string; children?: any }, { err: string }> {
   state = { err: "" };
@@ -20,7 +20,7 @@ const PanelSection: any = Steam.PanelSection ?? ((p: any) => <div><b>{p.title}</
 type Slider = "form" | "sharp" | "edge" | "shadow" | "glow" | "tone" | "light" | "focus" | "grain" | "vint" | "scan" | "mask";
 type Style = "pixel" | "art" | "photo";
 type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
-type State = { app: string; settings: Settings; check: boolean; split: boolean; version?: string };
+type State = { app: string; settings: Settings; check: boolean; split: boolean; version?: string; chip?: string };
 const getState = callable<[], State>("get_state");
 const gameChanged = callable<[string], State>("game_changed");
 const saveSettings = callable<[string, Settings], string>("save");
@@ -36,11 +36,18 @@ const SYSTEMS: [string, number, number, number][] = [
 ];
 const FITS = ["4:3, full height", "Square pixels, full height", "4:3, whole-number scale", "Square pixels, whole-number scale", "Stretched to the whole screen"];
 
-// What each part costs on the Deck's graphics chip, in thousandths of a second per frame, measured with its own driver. "size" parts grow with the game's resolution
-const COST = { pixel: { size: 2.3, flat: 0.9 }, art: { size: 3.4, flat: 0.6 }, photo: { size: 2.3, flat: 0.7 }, ink: 1.7, form: 0.8, scene: 2.6, shadow: 0.6, glow: 0.4, tone: 0.8, edge: 0.6, light: 0.8, noise: 0.3 };
-function load(s: Settings) {
-  const k = s.w * s.h / 57344, b = COST[s.style], p = s.style === "pixel", f = s.style === "photo"; let t = b.size * k + b.flat;
-  if (p && s.ink) t += COST.ink * k; if (p && s.form) t += COST.form * k; if (s.shadow || s.glow) t += COST.scene * k; if (s.shadow) t += COST.shadow; if (s.glow) t += COST.glow * k; if (s.tone) t += COST.tone; if (s.edge) t += COST.edge * k; if (s.light || (f && s.focus)) t += COST.light; if (f && (s.grain || s.vint)) t += COST.noise;
+// Thousandths of a second each part takes per frame, worked out with each chip's own driver compiler. [per 256 x 224 game picture, fixed] for the styles; ink, form, scene and edge grow with the picture too
+type Cost = { name: string; pixel: number[]; art: number[]; photo: number[]; ink: number; form: number; scene: number; edge: number; tone: number; light: number; scan: number; noise: number };
+const COSTS: Record<string, Cost> = {
+  deck: { name: "Steam Deck", pixel: [2.6, 0.1], art: [3.5, 0.1], photo: [2.4, 0.1], ink: 1.8, form: 0.4, scene: 3.1, edge: 0.5, tone: 0.8, light: 0.3, scan: 0.3, noise: 0.6 },
+  z2x: { name: "Ryzen Z2 Extreme", pixel: [0.52, 0.1], art: [0.68, 0.12], photo: [0.46, 0.12], ink: 0.51, form: 0.14, scene: 0.84, edge: 0.13, tone: 0.39, light: 0.11, scan: 0.17, noise: 0.31 },
+  z2: { name: "Ryzen Z1 Extreme / Z2", pixel: [0.7, 0.13], art: [0.91, 0.17], photo: [0.62, 0.17], ink: 0.7, form: 0.19, scene: 1.13, edge: 0.18, tone: 0.53, light: 0.14, scan: 0.23, noise: 0.41 },
+};
+const STYLES = ["pixel", "art", "photo"];
+function load(s: Settings, c: Cost) {
+  const k = s.w * s.h / 57344, p = s.style === "pixel", f = s.style === "photo"; let t = c[s.style][0] * k + c[s.style][1];
+  if (p && s.ink) t += c.ink * k; if (p && s.form) t += c.form * k; if (s.shadow || s.glow) t += c.scene * k; if (s.edge) t += c.edge * k;
+  if (s.tone) t += c.tone; if (s.light || (f && s.focus)) t += c.light; if (s.scan || s.mask) t += c.scan; if (f && (s.grain || s.vint)) t += c.noise;
   return t;
 }
 const GLOW = false;   // the small network still lights up the wrong things, so this waits for the next version
@@ -76,7 +83,7 @@ function Content() {
     return () => { live = false; };
   }, []);
   if (!st) return <PanelSection>{err || "Loading…"}</PanelSection>;
-  if (st.version !== VERSION || !st.settings || !(st.settings.style in COST)) return <PanelSection><PanelSectionRow>{`SpriteGlass was updated, but its old background part is still running (${st.version ?? "0.1 or 0.2.0"}, needs ${VERSION}). Restart the device, then open this menu again.`}</PanelSectionRow></PanelSection>;
+  if (st.version !== VERSION || !st.settings || !STYLES.includes(st.settings.style)) return <PanelSection><PanelSectionRow>{`SpriteGlass was updated, but its old background part is still running (${st.version ?? "0.1 or 0.2"}, needs ${VERSION}). Restart the device, then open this menu again.`}</PanelSectionRow></PanelSection>;
   if (!st.app) return <PanelSection><PanelSectionRow>Start a game, then open this menu again. Settings are kept for each game.</PanelSectionRow></PanelSection>;
   const s = st.settings;
   const set = (c: Partial<Settings>) => {
@@ -91,7 +98,7 @@ function Content() {
   const sys = custom ? -1 : SYSTEMS.findIndex(([, w, h, f]) => w === s.w && h === s.h && (f === 0 || s.fit % 2 === 1 || s.fit === 4));
   const slide = (k: Slider, label: string, description?: string) =>
     <PanelSectionRow><SliderField label={label} description={description} value={s[k]} min={0} max={100} step={5} showValue valueSuffix="%" onChange={(v: any) => set({ [k]: v })} /></PanelSectionRow>;
-  const ms = load(s), verdict = ms > 11 ? "Heavy: may drop below 60 fps in demanding emulators." : ms > 7 ? "Moderate." : "Light.";
+  const cost = COSTS[st.chip || "deck"] ?? COSTS.deck, ms = load(s, cost), verdict = ms > 11 ? "Heavy: may drop below 60 fps in demanding emulators." : ms > 7 ? "Moderate." : "Light.";
   return <>
     <PanelSection title={running().name || "This game"}>
       <PanelSectionRow><ToggleField label="Filter" checked={s.on} onChange={(v: any) => { set({ on: v }); if (v && s.auto && !s.grid) look({ ...s, on: true }); }} /></PanelSectionRow>
@@ -113,7 +120,7 @@ function Content() {
       <PanelSectionRow><DropdownItem label="Artwork" rgOptions={[{ data: "pixel", label: "Drawn pixel art" }, { data: "art", label: "Illustrated" }, { data: "photo", label: "Digitised" }]} selectedOption={s.style}
         onChange={(o: { data: Style }) => set({ style: o.data, ...(o.data === "photo" && !s.grain && !s.vint ? { grain: 50, vint: 40 } : {}) })} /></PanelSectionRow>
       <PanelSectionRow><DropdownItem label="Quick presets" rgOptions={[{ data: -1, label: "Choose…" }, ...PRESETS.map(([label], data) => ({ data, label }))]} selectedOption={-1} onChange={(o: { data: number }) => { if (o.data >= 0) set(PRESETS[o.data][1]); }} /></PanelSectionRow>
-      <PanelSectionRow><div style={{ fontSize: "12px", padding: "8px 0" }}>{`Estimated load on a Steam Deck: about ${ms.toFixed(0)} of the 16.7 ms in each frame. ${verdict}`}</div></PanelSectionRow>
+      <PanelSectionRow><div style={{ fontSize: "12px", padding: "8px 0" }}>{`Estimated load on ${st.chip ? "this device" : "a Steam Deck (this device isn't known)"}: about ${ms.toFixed(ms < 5 ? 1 : 0)} of the 16.7 ms in each frame at 60 fps. ${verdict}`}</div></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Picture">
       {s.style === "pixel" && <>
