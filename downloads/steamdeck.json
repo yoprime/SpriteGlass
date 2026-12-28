@@ -1,6 +1,6 @@
 {
-  "version": "0.2.1",
-  "sha256": "1ead4e9eeb74cabf0bbf970d927ffe4d9184f480f5f08e8a5cfdf3b3b52c511c",
-  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/46799cd2d5bb1e9ed82934df8b4a9829bb7c381e/downloads/SpriteGlass-SteamDeck.zip",
-  "notes": "Fixes the menu crash and adds one-tap updates."
+  "version": "0.2.2",
+  "sha256": "7387139a4bcc634e28ed075fb4c3e815f92e0555b0122f9d0a5fd99d425ded44",
+  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/af2bf9e88332d406ee23d858ea2142caf318645a/downloads/SpriteGlass-SteamDeck.zip",
+  "notes": "Recognises the Legion Go 2 and shows its real load."
 }
