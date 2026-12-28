@@ -4,12 +4,12 @@ A live filter for old games. It sits on top of whatever you're playing and redra
 
 ![Before and after, on the built-in test game](docs/before-after.png)
 
-**Status: early test version.** The Windows app has passed a live test on a machine without a graphics card, and the Steam Deck plugin has been checked against the Deck's own shader compiler and graphics driver. Neither has been confirmed on real hardware yet, so reports are very welcome.
+**Status: early test version.** The Windows app has passed a live test on a machine without a graphics card, and the Steam Deck plugin has been checked against the Deck's own shader compiler and graphics driver. An early Deck version (0.1) ran on a real Deck but made text unreadable; 0.2 is meant to fix that and hasn't been confirmed on a Deck yet. Reports are very welcome.
 
 ## Download
 
 - **[Windows](downloads/SpriteGlass-Windows.zip?raw=true)**
-- **[Steam Deck](downloads/SpriteGlass-SteamDeck.zip?raw=true)** (lighter version; the full one is on its way)
+- **[Steam Deck](downloads/SpriteGlass-SteamDeck.zip?raw=true)** (version 0.2: finds the game's pixels by itself, all three styles, Compare view, scanlines)
 
 ## Versions
 

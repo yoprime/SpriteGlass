@@ -1,9 +1,11 @@
 """SpriteGlass for Steam Deck: remembers settings per game and tells the Deck's compositor which effect to run."""
 import asyncio
+import base64
 import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import decky
@@ -11,22 +13,27 @@ import decky
 FOLDER = Path(decky.DECKY_USER_HOME) / ".local/share/gamescope/reshade/Shaders"
 SHADERS = Path(decky.DECKY_PLUGIN_DIR) / "shaders"
 SETTINGS = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "games.json"
-DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "mode": "pixel", "grad": True, "shade": True, "ink": True, "noise": True, "scan": False}
+STYLES = ("pixel", "art", "photo")
+SLIDERS = ("form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
+DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "pixel", "grad": True, "ink": True, "sunset": False,
+           "form": 70, "sharp": 50, "edge": 0, "shadow": 0, "glow": 0, "tone": 0, "light": 0, "focus": 0, "grain": 0, "vint": 0, "scan": 0, "mask": 0,
+           "auto": True, "grid": None}   # grid: where detection found the game, [screen w, h, x, y, w, h]
 
 
 class Plugin:
     games: dict = {}
     app = ""
     check = False
+    split = False
     count = 0
     lock = None
 
     # ---- called from the menu ----
     async def get_state(self) -> dict:
-        return {"app": self.app, "settings": self._settings(), "check": self.check}
+        return {"app": self.app, "settings": self._settings(), "check": self.check, "split": self.split}
 
     async def game_changed(self, app: str) -> dict:
-        self.app, self.check = str(app or ""), False
+        self.app, self.check, self.split = str(app or ""), False, False
         await self._apply()
         return await self.get_state()
 
@@ -35,14 +42,18 @@ class Plugin:
             return "No game is running."
         clean = dict(DEFAULT)
         for k, v in settings.items():
-            if k in ("on", "grad", "shade", "ink", "noise", "scan"):
+            if k in ("on", "grad", "ink", "sunset", "auto"):
                 clean[k] = bool(v)
+            elif k in SLIDERS:
+                clean[k] = max(0, min(100, int(v)))
             elif k in ("w", "h"):
                 clean[k] = max(64, min(640 if k == "w" else 480, int(v)))
+            elif k == "grid":
+                clean[k] = [int(n) for n in v][:6] if isinstance(v, list) and len(v) == 6 else None
             elif k == "fit":
                 clean[k] = max(0, min(4, int(v)))
-            elif k == "mode":
-                clean[k] = "photo" if v == "photo" else "pixel"
+            elif k == "style":
+                clean[k] = v if v in STYLES else "pixel"
         self.games[app] = clean
         SETTINGS.parent.mkdir(parents=True, exist_ok=True)
         tmp = SETTINGS.with_suffix(".tmp")
@@ -54,18 +65,79 @@ class Plugin:
         self.check = bool(on)
         return await self._apply()
 
+    async def set_split(self, on: bool) -> str:
+        self.split = bool(on)
+        return await self._apply()
+
+    async def snapshot(self) -> dict:
+        """A picture of just the game, without the filter, so the menu can work out its real pixels."""
+        if not self.app:
+            return {"error": "No game is running."}
+        async with self.lock:
+            await asyncio.to_thread(self._tell, "")
+            await asyncio.sleep(0.4)
+            try:
+                data = await asyncio.to_thread(self._shoot)
+            except Exception as e:   # whatever goes wrong here, the menu still needs an answer
+                decky.logger.exception("snapshot failed")
+                return {"error": f"Couldn't look at the game ({type(e).__name__})."}
+        return {"png": base64.b64encode(data).decode()} if data else {"error": "The Deck didn't hand over a picture of the game."}
+
+    async def restore(self) -> str:
+        return await self._apply()
+
     # ---- working parts ----
+    def _shoot(self) -> bytes:
+        def settled(p: Path, since: float, wait: float) -> bytes:
+            end, size = time.time() + wait, -1
+            while time.time() < end:
+                try:
+                    st = p.stat()
+                    if st.st_mtime >= since - 1 and st.st_size > 100 and st.st_size == size:
+                        return p.read_bytes()
+                    size = st.st_size if st.st_mtime >= since - 1 else -1
+                except OSError:
+                    pass
+                time.sleep(0.15)
+            return b""
+        env, now = self._env(), time.time()
+        subprocess.run(["xprop", "-root", "-f", "GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT", "32c", "-set", "GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT", "1"], env=env, capture_output=True, timeout=5)
+        data = settled(Path("/tmp/gamescope.png"), now, 4)
+        if not data:   # the plugin loader may not see the same /tmp: ask for one in a folder both can
+            p = FOLDER / "SpriteGlass_look.png"
+            p.unlink(missing_ok=True)
+            subprocess.run(["gamescopectl", "screenshot", str(p)], env=env, capture_output=True, timeout=5)
+            data = settled(p, now, 4)
+            p.unlink(missing_ok=True)
+        return data
+
+    def _env(self) -> dict:
+        e = {**os.environ, "LD_LIBRARY_PATH": ""}
+        e.setdefault("DISPLAY", ":0")
+        e.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid() or 1000}")
+        e.setdefault("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0")
+        return e
+
     def _settings(self) -> dict:
-        return {**DEFAULT, **self.games.get(self.app, {})}
+        return {k: self.games.get(self.app, {}).get(k, v) for k, v in DEFAULT.items()}
 
     def _effect(self, s: dict) -> str:
         """Every change gets a new file name, because the compositor only reloads when the name changes."""
         self.count += 1
         name = f"SpriteGlass_{os.getpid()}_{self.count}.fx"
-        d = {"SG_PIXEL": s["mode"] == "pixel", "SG_W": s["w"], "SG_H": s["h"], "SG_FIT": s["fit"], "SG_GRAD": s["grad"], "SG_SHADE": s["shade"], "SG_INK": s["ink"],
-             "SG_NOISE": s["noise"] and s["mode"] == "photo", "SG_SCAN": s["scan"], "SG_CHECK": self.check}
+        style = s["style"]
+        d = {"SG_STYLE": STYLES.index(style), "SG_W": s["w"], "SG_H": s["h"], "SG_FIT": 5 if s["auto"] else s["fit"], "SG_CHECK": self.check, "SG_SPLIT": self.split, "SG_GRAD": s["grad"], "SG_INK": s["ink"], "SG_SHARP": f"{s['sharp'] / 100:.2f}"}
+        if s["auto"]:
+            d.update(zip(("SG_X0", "SG_Y0", "SG_X1", "SG_Y1"), s["grid"][2:]))
+        only = {"form": "pixel", "focus": "photo", "grain": "photo", "vint": "photo"}   # these belong to one style
+        for k in SLIDERS:
+            if k == "sharp":
+                continue
+            v = s[k] if only.get(k, style) == style else 0
+            d[f"SG_{k.upper()}"] = (2 if s["sunset"] else 1) if k == "light" and v else v > 0
+            d[f"SG_{k.upper()}_K"] = f"{v / 100:.2f}"
         FOLDER.mkdir(parents=True, exist_ok=True)
-        (FOLDER / name).write_text("".join(f"#define {k} {int(v)}\n" for k, v in d.items()) + '#include "SpriteGlass.fxh"\n')
+        (FOLDER / name).write_text("".join(f"#define {k} {v if isinstance(v, str) else int(v)}\n" for k, v in d.items()) + '#include "SpriteGlass.fxh"\n')
         return name
 
     def _tidy(self, keep: str = "") -> None:
@@ -74,7 +146,7 @@ class Plugin:
                 f.unlink(missing_ok=True)
 
     def _tell(self, name: str) -> str:
-        env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0"), "LD_LIBRARY_PATH": ""}
+        env = self._env()
         prop = "GAMESCOPE_RESHADE_EFFECT"
         cmd = ["xprop", "-root", "-f", prop, "8u", "-set", prop, name] if name else ["xprop", "-root", "-remove", prop]
         try:
@@ -91,7 +163,7 @@ class Plugin:
         async with self.lock:
             s = self._settings()
             try:
-                name = self._effect(s) if self.app and (s["on"] or self.check) else ""
+                name = self._effect(s) if self.app and (s["on"] or self.check) and (s["grid"] or not s["auto"]) else ""
             except OSError as e:
                 decky.logger.error("could not write the effect: %s", e)
                 return "Couldn't save the filter's files."
@@ -108,7 +180,8 @@ class Plugin:
         except (OSError, ValueError):
             self.games = {}
         FOLDER.mkdir(parents=True, exist_ok=True)
-        shutil.copy(SHADERS / "SpriteGlass.fxh", FOLDER / "SpriteGlass.fxh")
+        for f in SHADERS.glob("*.fxh"):
+            shutil.copy(f, FOLDER / f.name)
         self._tidy()
         decky.logger.info("SpriteGlass ready")
 
@@ -117,4 +190,5 @@ class Plugin:
 
     async def _uninstall(self) -> None:
         self._tidy()
-        (FOLDER / "SpriteGlass.fxh").unlink(missing_ok=True)
+        for f in FOLDER.glob("SpriteGlass*.fxh"):
+            f.unlink(missing_ok=True)

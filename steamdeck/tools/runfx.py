@@ -30,6 +30,7 @@ def run(fx,img,frame=5):
         k=(q['vs'],q['ps'])
         pr=lambda e,st: re.sub(r'^#version[^\n]*\n','',g)
         pre='#version 430\n'; body=g if not g.startswith('#version') else g.split('\n',1)[1]
+        if os.environ.get('V'): print(q['ps'],round(time.time()%1000,1),flush=True)
         P=c.program(vertex_shader=pre+f'#define ENTRY_POINT_{q["vs"]} 1\n'+body,fragment_shader=pre+f'#define ENTRY_POINT_{q["ps"]} 1\n'+body); rt=[T[r] for r in q['rt']] or [fin]; fb=c.framebuffer(rt); fb.use(); c.viewport=(0,0,*rt[0].size)
         for n in P:
             m=P[n]

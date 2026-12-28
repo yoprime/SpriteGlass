@@ -1,29 +1,46 @@
-# SpriteGlass for Steam Deck (first test version)
+# SpriteGlass for Steam Deck (test version 0.2)
 
-Cleans up old games live, over any emulator, in Game Mode. It has not been run on a real Deck yet.
+Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
 
 ## Install
 1. Install Decky Loader if you don't have it.
-2. In Decky's settings turn on Developer mode, then Developer > Install Plugin from ZIP, and pick this zip.
+2. In Decky's settings turn on Developer mode, then Developer > Install Plugin from ZIP, and pick the zip.
 
 ## Use
 1. In the emulator, turn off smoothing, bilinear filtering, shaders and CRT effects.
 2. Start the game, press the … button, open SpriteGlass and turn on Filter.
-3. Pick the game system. If the picture looks wrong, turn on "Check the fit": each square of the
-   grid should hold exactly one game pixel, and there should be no red over the picture.
-   Change Picture shape or the size until it lines up, then turn the check off.
-4. Settings are remembered for each game. New games start with the filter off.
+3. The plugin looks at the game and finds its real pixels by itself. If it says it can't, turn off
+   smoothing in the emulator, go to a busy scene and press "Detect again". Do this too after
+   docking the Deck or changing the emulator's picture size.
+4. Pick the artwork style, then a quick preset, and adjust from there.
+5. "Compare" shows the filter off on the left and on at the right.
+
+You can also turn off "Find the game's pixels for me" and set the size yourself. "Check the fit" then
+shows the grid: each square should hold exactly one game pixel.
+
+Anything that isn't made of the game's pixels, such as an emulator menu, is left untouched. If the
+filter seems to do nothing, that usually means the size is wrong.
+
+Settings are remembered for each game. New games start with the filter off.
+
+## Styles and effects
+- **Drawn pixel art, Illustrated, Digitised:** each has its own small network.
+- **Shadows, Realistic colours, Crisp edges, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style.
+- **Film grain, Vintage noise, Character focus:** Digitised only.
+- **Estimated load** is worked out from the Deck's graphics driver, not measured on a real Deck.
+  Emulators need part of the 16.7 ms too, so aim for "Light" or "Moderate".
+
+## Not in the Deck version
+- Glow: coming in the next version.
+- Smooth motion: Deck screen effects can't see earlier frames, so there's nothing to blend between.
+- Extra refinement: too heavy.
+- Clean-up, colour restoration and crisp text have no sliders because the networks do them already.
 
 ## If something goes wrong
-- Slow: turn off Clean outlines first, then Smooth gradients, then Shading.
-- The screen may freeze for several seconds when you switch the filter on or change a setting,
+- Slow: lower Shadows to zero, then turn off Clean outlines.
+- The screen may freeze for a few seconds when you switch the filter on or change a setting,
   while the Deck prepares it.
 - If the screen goes black or Steam restarts: the filter only runs while a game with it switched on
   is open, so it won't come back by itself. Don't reopen that game until you've uninstalled the plugin.
 - Don't use it with Reshadeck: only one can control the screen effect at a time.
 - Decky's log for SpriteGlass is in ~/homebrew/logs/SpriteGlass.
-
-## What's different from the Windows version
-Pixel art mode uses a smaller network trained to copy the Windows one. Digitised mode uses ordinary
-filters and grain, not the big realism network. There is no Illustrated mode, smooth motion,
-colour restoration, realistic colours, crisp edges or lighting.

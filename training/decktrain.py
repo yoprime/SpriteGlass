@@ -1,6 +1,6 @@
 import torch,torch.nn as nn,torch.nn.functional as F,numpy as np,sys,time
 mode,C,T,init=sys.argv[1],int(sys.argv[2]),float(sys.argv[3])*60,sys.argv[4] if len(sys.argv)>4 else None
-import deckstu as S; S.C=C; O='/home/claude/deck/net/'; torch.set_num_threads(2); torch.manual_seed(0); rng=np.random.default_rng(0); net=S.S(); X,Y=(np.load(O+f'{k}_{mode}.npy',mmap_mode='r') for k in 'XY')
+sys.argv=['x']; import deckstu as S; S.C=C; O='/home/claude/deck/net/'; torch.set_num_threads(2); torch.manual_seed(0); rng=np.random.default_rng(0); net=S.S(); X,Y=(np.load(O+f'{k}_{mode}.npy',mmap_mode='r') for k in 'XY')
 if init: # start from the line network: same shape, extra channels begin quiet
     s=torch.load(init); d=net.state_dict()
     for k,v in s.items():
