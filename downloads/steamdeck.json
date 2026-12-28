@@ -1,0 +1,6 @@
+{
+  "version": "0.2.1",
+  "sha256": "1ead4e9eeb74cabf0bbf970d927ffe4d9184f480f5f08e8a5cfdf3b3b52c511c",
+  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/46799cd2d5bb1e9ed82934df8b4a9829bb7c381e/downloads/SpriteGlass-SteamDeck.zip",
+  "notes": "Fixes the menu crash and adds one-tap updates."
+}
