@@ -1,4 +1,4 @@
-# SpriteGlass for Steam Deck (test version 0.2)
+# SpriteGlass for Steam Deck (test version 0.2.1)
 
 Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
 
@@ -23,6 +23,11 @@ filter seems to do nothing, that usually means the size is wrong.
 
 Settings are remembered for each game. New games start with the filter off.
 
+## Updates
+The plugin checks this GitHub page every few hours and shows a message when there's a new version.
+Tap it, or press "Update now" at the bottom of the menu, and confirm in Decky's window. Your settings
+are kept. You can turn the checks off with "Tell me about updates".
+
 ## Styles and effects
 - **Drawn pixel art, Illustrated, Digitised:** each has its own small network.
 - **Shadows, Realistic colours, Crisp edges, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style.
@@ -42,5 +47,6 @@ Settings are remembered for each game. New games start with the filter off.
   while the Deck prepares it.
 - If the screen goes black or Steam restarts: the filter only runs while a game with it switched on
   is open, so it won't come back by itself. Don't reopen that game until you've uninstalled the plugin.
+- After an update the menu may ask you to restart the device: the old background part was still running.
 - Don't use it with Reshadeck: only one can control the screen effect at a time.
 - Decky's log for SpriteGlass is in ~/homebrew/logs/SpriteGlass.

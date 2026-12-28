@@ -1,12 +1,26 @@
-import { ButtonItem, DropdownItem, Field, PanelSection, PanelSectionRow, Router, SliderField, ToggleField, staticClasses } from "@decky/ui";
+import * as Steam from "@decky/ui";
 import { callable, definePlugin } from "@decky/api";
 import { findGrid } from "./detect";
-import { useEffect, useRef, useState } from "react";
+import { check, install, setAuto, update, watch } from "./update";
+import { Component, useEffect, useRef, useState } from "react";
+
+// Steam updates can hide or change its controls. A control that is missing or fails turns into a line of text, so the rest of the menu keeps working
+const VERSION = "0.2.1";
+const { Router, staticClasses } = Steam;
+class Guard extends Component<{ name: string; children?: any }, { err: string }> {
+  state = { err: "" };
+  static getDerivedStateFromError(e: any) { return { err: String(e?.message ?? e) }; }
+  componentDidCatch(e: any) { console.error("SpriteGlass", this.props.name, e); }
+  render() { return this.state.err ? <div style={{ padding: "8px 0", fontSize: "12px", overflowWrap: "anywhere" }}>{`"${this.props.name}" can't be shown (SpriteGlass ${VERSION}): ${this.state.err.slice(0, 220)}`}</div> : this.props.children; }
+}
+function safe(kind: string, C: any): any { return (p: any) => <Guard name={p.label ?? kind}>{C ? <C {...p} /> : <div>{`${p.label ?? kind}: Steam's control is missing.`}</div>}</Guard>; }
+const ButtonItem = safe("Button", Steam.ButtonItem), DropdownItem = safe("List", Steam.DropdownItem), SliderField = safe("Slider", Steam.SliderField), ToggleField = safe("Switch", Steam.ToggleField);
+const PanelSection: any = Steam.PanelSection ?? ((p: any) => <div><b>{p.title}</b>{p.children}</div>), PanelSectionRow: any = Steam.PanelSectionRow ?? ((p: any) => <div>{p.children}</div>);
 
 type Slider = "form" | "sharp" | "edge" | "shadow" | "glow" | "tone" | "light" | "focus" | "grain" | "vint" | "scan" | "mask";
 type Style = "pixel" | "art" | "photo";
 type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
-type State = { app: string; settings: Settings; check: boolean; split: boolean };
+type State = { app: string; settings: Settings; check: boolean; split: boolean; version?: string };
 const getState = callable<[], State>("get_state");
 const gameChanged = callable<[string], State>("game_changed");
 const saveSettings = callable<[string, Settings], string>("save");
@@ -45,11 +59,11 @@ async function detect(app: string, s: Settings): Promise<{ settings?: Settings; 
   const settings = { ...s, w: g.nw, h: g.nh, grid: [c.width, c.height, g.x, g.y, g.w, g.h] }; const e = await saveSettings(app, settings); return e ? { error: e } : { settings };
 }
 
-const running = () => { const a = Router.MainRunningApp as { appid?: string | number; display_name?: string } | undefined; return { id: a?.appid ? String(a.appid) : "", name: a?.display_name ?? "" }; };
+const running = () => { const a = Router?.MainRunningApp as { appid?: string | number; display_name?: string } | undefined; return { id: a?.appid ? String(a.appid) : "", name: a?.display_name ?? "" }; };
 let last = "";
 let busy = false;
 async function follow() { const { id } = running(); if (id !== last) { last = id; try {
-      const st = await gameChanged(id); let s = st.settings;
+      const st = await gameChanged(id); if (st?.version !== VERSION) return; let s = st.settings;
       // A game with the filter on but not found yet: keep looking for a couple of minutes, as games start with logos and black screens
       for (let i = 0; id && s.on && s.auto && !s.grid && i < 12 && last === id; i++) { await new Promise(r => setTimeout(r, i ? 10000 : 6000)); if (busy || last !== id) continue; s = (await getState()).settings; if (!s.on || s.grid) break; const d = await detect(id, s); if (d.settings) break; }
     } catch (e) { last = "?"; console.error("SpriteGlass", e); } } }
@@ -58,10 +72,11 @@ function Content() {
   const [st, setSt] = useState<State | null>(null), [custom, setCustom] = useState(false), [err, setErr] = useState(""), [looking, setLooking] = useState(false), timer = useRef<number>();
   useEffect(() => {
     let live = true;
-    (async () => { await follow(); const s = await getState(); if (live) { setSt(s); setCustom(!SYSTEMS.some(([, w, h]) => w === s.settings.w && h === s.settings.h)); } })().catch(e => setErr(String(e)));
+    (async () => { await follow(); const s = await getState(); if (!s) throw new Error("no answer from the background part. Restart the device, then open this menu again."); if (live) { setSt(s); if (s.settings) setCustom(!SYSTEMS.some(([, w, h]) => w === s.settings.w && h === s.settings.h)); } })().catch(e => setErr(String(e)));
     return () => { live = false; };
   }, []);
   if (!st) return <PanelSection>{err || "Loading…"}</PanelSection>;
+  if (st.version !== VERSION || !st.settings || !(st.settings.style in COST)) return <PanelSection><PanelSectionRow>{`SpriteGlass was updated, but its old background part is still running (${st.version ?? "0.1 or 0.2.0"}, needs ${VERSION}). Restart the device, then open this menu again.`}</PanelSectionRow></PanelSection>;
   if (!st.app) return <PanelSection><PanelSectionRow>Start a game, then open this menu again. Settings are kept for each game.</PanelSectionRow></PanelSection>;
   const s = st.settings;
   const set = (c: Partial<Settings>) => {
@@ -75,35 +90,35 @@ function Content() {
   };
   const sys = custom ? -1 : SYSTEMS.findIndex(([, w, h, f]) => w === s.w && h === s.h && (f === 0 || s.fit % 2 === 1 || s.fit === 4));
   const slide = (k: Slider, label: string, description?: string) =>
-    <PanelSectionRow><SliderField label={label} description={description} value={s[k]} min={0} max={100} step={5} showValue valueSuffix="%" onChange={v => set({ [k]: v })} /></PanelSectionRow>;
+    <PanelSectionRow><SliderField label={label} description={description} value={s[k]} min={0} max={100} step={5} showValue valueSuffix="%" onChange={(v: any) => set({ [k]: v })} /></PanelSectionRow>;
   const ms = load(s), verdict = ms > 11 ? "Heavy: may drop below 60 fps in demanding emulators." : ms > 7 ? "Moderate." : "Light.";
   return <>
     <PanelSection title={running().name || "This game"}>
-      <PanelSectionRow><ToggleField label="Filter" checked={s.on} onChange={v => { set({ on: v }); if (v && s.auto && !s.grid) look({ ...s, on: true }); }} /></PanelSectionRow>
+      <PanelSectionRow><ToggleField label="Filter" checked={s.on} onChange={(v: any) => { set({ on: v }); if (v && s.auto && !s.grid) look({ ...s, on: true }); }} /></PanelSectionRow>
       {err && <PanelSectionRow>{err}</PanelSectionRow>}
-      <PanelSectionRow><ToggleField label="Compare" description="Left half: filter off. Right half: on." checked={st.split} disabled={!s.on} onChange={v => { setSt({ ...st, split: v }); setSplit(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
-      <PanelSectionRow><ToggleField label="Find the game's pixels for me" description={looking ? "Looking…" : s.auto ? (s.grid ? `Found: ${s.w} × ${s.h} pixels.` : "Not found yet.") : "Off: set the size yourself below."} checked={s.auto} onChange={v => { set({ auto: v }); if (v && s.on && !s.grid) look({ ...s, auto: true }); }} /></PanelSectionRow>
+      <PanelSectionRow><ToggleField label="Compare" description="Left half: filter off. Right half: on." checked={st.split} disabled={!s.on} onChange={(v: any) => { setSt({ ...st, split: v }); setSplit(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
+      <PanelSectionRow><ToggleField label="Find the game's pixels for me" description={looking ? "Looking…" : s.auto ? (s.grid ? `Found: ${s.w} × ${s.h} pixels.` : "Not found yet.") : "Off: set the size yourself below."} checked={s.auto} onChange={(v: any) => { set({ auto: v }); if (v && s.on && !s.grid) look({ ...s, auto: true }); }} /></PanelSectionRow>
       {s.auto ? <PanelSectionRow><ButtonItem layout="below" disabled={looking} onClick={() => look(s)}>{looking ? "Looking…" : "Detect again"}</ButtonItem></PanelSectionRow> : <>
       <PanelSectionRow><DropdownItem label="Game system" rgOptions={[...SYSTEMS.map(([label], i) => ({ data: i, label })), { data: -1, label: "Other size" }]} selectedOption={sys < 0 && !custom ? SYSTEMS.findIndex(([, w, h]) => w === s.w && h === s.h) : sys}
         onChange={(o: { data: number }) => { if (o.data < 0) return setCustom(true); const [, w, h, fit] = SYSTEMS[o.data]; setCustom(false); set({ w, h, fit }); }} /></PanelSectionRow>
       {custom && <>
-        <PanelSectionRow><SliderField label="Width" value={s.w} min={128} max={512} step={8} showValue onChange={w => set({ w })} /></PanelSectionRow>
-        <PanelSectionRow><SliderField label="Height" value={s.h} min={128} max={320} step={1} showValue onChange={h => set({ h })} /></PanelSectionRow>
+        <PanelSectionRow><SliderField label="Width" value={s.w} min={128} max={512} step={8} showValue onChange={(w: number) => set({ w })} /></PanelSectionRow>
+        <PanelSectionRow><SliderField label="Height" value={s.h} min={128} max={320} step={1} showValue onChange={(h: number) => set({ h })} /></PanelSectionRow>
       </>}
       <PanelSectionRow><DropdownItem label="Picture shape" rgOptions={FITS.map((label, data) => ({ data, label }))} selectedOption={s.fit} onChange={(o: { data: number }) => set({ fit: o.data })} /></PanelSectionRow>
       </>}
-      <PanelSectionRow><ToggleField label="Check the fit" description="Shows the filter's grid. Each square should hold one game pixel, with no red over the picture." checked={st.check} onChange={v => { setSt({ ...st, check: v }); setCheck(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
+      <PanelSectionRow><ToggleField label="Check the fit" description="Shows the filter's grid. Each square should hold one game pixel, with no red over the picture." checked={st.check} onChange={(v: any) => { setSt({ ...st, check: v }); setCheck(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Look">
       <PanelSectionRow><DropdownItem label="Artwork" rgOptions={[{ data: "pixel", label: "Drawn pixel art" }, { data: "art", label: "Illustrated" }, { data: "photo", label: "Digitised" }]} selectedOption={s.style}
         onChange={(o: { data: Style }) => set({ style: o.data, ...(o.data === "photo" && !s.grain && !s.vint ? { grain: 50, vint: 40 } : {}) })} /></PanelSectionRow>
-      <PanelSectionRow><DropdownItem label="Quick presets" strDefaultLabel="Choose…" rgOptions={PRESETS.map(([label], data) => ({ data, label }))} selectedOption={null} onChange={(o: { data: number }) => set(PRESETS[o.data][1])} /></PanelSectionRow>
-      <PanelSectionRow><Field label="Estimated load" description={`About ${ms.toFixed(0)} of the 16.7 ms in each frame. ${verdict}`} focusable /></PanelSectionRow>
+      <PanelSectionRow><DropdownItem label="Quick presets" rgOptions={[{ data: -1, label: "Choose…" }, ...PRESETS.map(([label], data) => ({ data, label }))]} selectedOption={-1} onChange={(o: { data: number }) => { if (o.data >= 0) set(PRESETS[o.data][1]); }} /></PanelSectionRow>
+      <PanelSectionRow><div style={{ fontSize: "12px", padding: "8px 0" }}>{`Estimated load on a Steam Deck: about ${ms.toFixed(0)} of the 16.7 ms in each frame. ${verdict}`}</div></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Picture">
       {s.style === "pixel" && <>
-        <PanelSectionRow><ToggleField label="Smooth gradients" checked={s.grad} onChange={v => set({ grad: v })} /></PanelSectionRow>
-        <PanelSectionRow><ToggleField label="Clean outlines" checked={s.ink} onChange={v => set({ ink: v })} /></PanelSectionRow>
+        <PanelSectionRow><ToggleField label="Smooth gradients" checked={s.grad} onChange={(v: any) => set({ grad: v })} /></PanelSectionRow>
+        <PanelSectionRow><ToggleField label="Clean outlines" checked={s.ink} onChange={(v: any) => set({ ink: v })} /></PanelSectionRow>
         {slide("form", "Form shading")}
       </>}
       {slide("sharp", "Sharpness")}{slide("edge", "Crisp edges")}{slide("tone", "Realistic colours")}{slide("scan", "Scanlines", "Television-style lines that swell with brightness.")}{slide("mask", "Phosphor mask")}
@@ -111,14 +126,26 @@ function Content() {
     </PanelSection>
     <PanelSection title="Light">
       {slide("shadow", "Shadows", "Shades characters and softens the game's own floor shadows.")}{GLOW && slide("glow", "Glow", "Fire, fireballs and electricity cast light.")}{slide("light", "Lighting")}
-      {s.light > 0 && <PanelSectionRow><ToggleField label="Sunset" checked={s.sunset} onChange={v => set({ sunset: v })} /></PanelSectionRow>}
+      {s.light > 0 && <PanelSectionRow><ToggleField label="Sunset" checked={s.sunset} onChange={(v: any) => set({ sunset: v })} /></PanelSectionRow>}
     </PanelSection>
   </>;
+}
+
+function Updates() {
+  const [, redraw] = useState(0); useEffect(() => watch(() => redraw(n => n + 1)), []);
+  const f = update.found;
+  return <PanelSection title={f ? "Update available" : "Updates"}>
+    <PanelSectionRow>{f ? `Version ${f.version} is ready (you have ${VERSION}).${f.notes ? " " + f.notes : ""}` : `Version ${VERSION}. ${update.status}`}</PanelSectionRow>
+    {f && update.status && <PanelSectionRow>{update.status}</PanelSectionRow>}
+    <PanelSectionRow><ButtonItem layout="below" disabled={update.busy} onClick={() => f ? install() : check(VERSION, true)}>{f ? "Update now" : update.busy ? "Checking…" : "Check for updates"}</ButtonItem></PanelSectionRow>
+    <PanelSectionRow><ToggleField label="Tell me about updates" description="Checks GitHub every few hours." checked={update.auto} onChange={(v: any) => { setAuto(v); if (v) check(VERSION, false); }} /></PanelSectionRow>
+  </PanelSection>;
 }
 
 const Icon = () => <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M3 3h8v4H7v4H3zM13 3a8 8 0 0 1 8 8h-4a4 4 0 0 0-4-4zM3 13h4v4h4v4H3zM21 13a8 8 0 0 1-8 8v-4a4 4 0 0 0 4-4z" /></svg>;
 
 export default definePlugin(() => {
   const t = setInterval(follow, 1500); follow();
-  return { name: "SpriteGlass", titleView: <div className={staticClasses.Title}>SpriteGlass</div>, content: <Content />, icon: <Icon />, onDismount() { clearInterval(t); last = ""; } };
+  const look = () => check(VERSION, false), first = setTimeout(look, 20000), again = setInterval(look, 600000);
+  return { name: "SpriteGlass", titleView: <div className={staticClasses?.Title}>SpriteGlass</div>, content: <><Guard name="Menu"><Content /></Guard><Guard name="Updates"><Updates /></Guard></>, icon: <Icon />, onDismount() { clearInterval(t); clearTimeout(first); clearInterval(again); last = ""; } };
 });

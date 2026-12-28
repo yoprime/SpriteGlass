@@ -13,6 +13,7 @@ import decky
 FOLDER = Path(decky.DECKY_USER_HOME) / ".local/share/gamescope/reshade/Shaders"
 SHADERS = Path(decky.DECKY_PLUGIN_DIR) / "shaders"
 SETTINGS = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "games.json"
+VERSION = "0.2.1"   # must match src/index.tsx, so the menu can tell when an old copy is still running
 STYLES = ("pixel", "art", "photo")
 SLIDERS = ("form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
 DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "pixel", "grad": True, "ink": True, "sunset": False,
@@ -30,7 +31,7 @@ class Plugin:
 
     # ---- called from the menu ----
     async def get_state(self) -> dict:
-        return {"app": self.app, "settings": self._settings(), "check": self.check, "split": self.split}
+        return {"app": self.app, "settings": self._settings(), "check": self.check, "split": self.split, "version": VERSION}
 
     async def game_changed(self, app: str) -> dict:
         self.app, self.check, self.split = str(app or ""), False, False
