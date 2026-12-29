@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "sha256": "0cfe13b280c6af4579eec5051f2a2d50c0f2947a87e1553f3448f13151ea7724",
-  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/4d5fb09576b9d881f093d1ac330455a869e18115/downloads/SpriteGlass-SteamDeck.zip",
-  "notes": "New Clean vector style: smooth curved lines and sharp edges, no blur."
+  "version": "0.3.1",
+  "sha256": "c82ff8dafc7ca32d73e815cb9f5f8e171c99a62b4f384f349b17b46ae7d3cbcc",
+  "url": "https://raw.githubusercontent.com/yoprime/SpriteGlass/043258a20c52ec8920fd67a6063772a75ce4e30f/downloads/SpriteGlass-SteamDeck.zip",
+  "notes": "Fixes effects not showing, and adds a Test the filter button."
 }
