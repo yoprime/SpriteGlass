@@ -5,7 +5,7 @@ import { check, install, setAuto, update, watch } from "./update";
 import { Component, useEffect, useRef, useState } from "react";
 
 // Steam updates can hide or change its controls. A control that is missing or fails turns into a line of text, so the rest of the menu keeps working
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const { Router, staticClasses } = Steam;
 class Guard extends Component<{ name: string; children?: any }, { err: string }> {
   state = { err: "" };
@@ -19,7 +19,7 @@ const PanelSection: any = Steam.PanelSection ?? ((p: any) => <div><b>{p.title}</
 
 type Slider = "blend" | "form" | "sharp" | "edge" | "shadow" | "glow" | "tone" | "light" | "focus" | "grain" | "vint" | "scan" | "mask";
 type Style = "vector" | "pixel" | "art" | "photo";
-type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; fast: boolean; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
+type Settings = { on: boolean; w: number; h: number; fit: number; style: Style; fine: boolean; grad: boolean; ink: boolean; sunset: boolean; auto: boolean; grid: number[] | null } & Record<Slider, number>;
 type State = { app: string; settings: Settings; check: boolean; split: boolean; version?: string; chip?: string };
 const getState = callable<[], State>("get_state");
 const gameChanged = callable<[string], State>("game_changed");
@@ -45,18 +45,27 @@ const COSTS: Record<string, Cost> = {
 };
 const STYLES = ["vector", "pixel", "art", "photo"];
 function load(s: Settings, c: Cost) {
-  const k = s.w * s.h / 57344, p = s.style === "pixel", f = s.style === "photo"; let b = s.style === "vector" && s.fast ? c.fast : c[s.style], t = b[0] * k + b[1];
+  const k = s.w * s.h / 57344, p = s.style === "pixel", f = s.style === "photo"; let b = s.style === "vector" && !s.fine ? c.fast : c[s.style], t = b[0] * k + b[1];
   if (p && s.ink) t += c.ink * k; if (p && s.form) t += c.form * k; if (s.shadow || s.glow) t += c.scene * k; if (s.edge && s.style !== "vector") t += c.edge * k;
   if (s.tone) t += c.tone; if (s.light || (f && s.focus)) t += c.light; if (s.scan || s.mask) t += c.scan; if (f && (s.grain || s.vint)) t += c.noise;
   return t;
 }
 const GLOW = false;   // the small network still lights up the wrong things, so this waits for the next version
-const PLAIN = { blend: 50, form: 0, sharp: 50, edge: 0, shadow: 0, glow: 0, tone: 0, light: 0, focus: 0, scan: 0, mask: 0, grad: true, ink: true, fast: false };
+const PLAIN = { blend: 50, form: 0, sharp: 50, edge: 0, shadow: 0, glow: 0, tone: 0, light: 0, focus: 0, scan: 0, mask: 0, grad: true, ink: true, fine: false };
 const PRESETS: [string, Partial<Settings>][] = [
-  ["Clean vector", { ...PLAIN, style: "vector" }], ["Flat cartoon", { ...PLAIN, style: "vector", blend: 0 }], ["Soft shading", { ...PLAIN, style: "vector", blend: 100 }], ["Arcade screen", { ...PLAIN, style: "vector", scan: 50, mask: 30 }], ["Battery saver", { ...PLAIN, style: "vector", fast: true }],
+  ["Clean vector", { ...PLAIN, style: "vector" }], ["Flat cartoon", { ...PLAIN, style: "vector", blend: 0 }], ["Soft shading", { ...PLAIN, style: "vector", blend: 100 }], ["Arcade screen", { ...PLAIN, style: "vector", scan: 50, mask: 30 }],
 ];
 
 // Look at the game and find its real pixels. Returns new settings, or a message saying what to change
+const probe = callable<[], { off?: string; on?: string; log?: string; error?: string }>("probe");
+async function pixels(png: string) { const img = new Image(); img.src = "data:image/png;base64," + png; await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); }
+// How much of the game's area the filter changed. A moving game changes too, so only near-zero means the filter isn't there
+function changed(a: Uint8ClampedArray, b: Uint8ClampedArray) { let n = 0, k = 0; for (let i = 0; i < a.length && i < b.length; i += 28) { n++; if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) k++; } return n ? k / n : 0; }
+async function test(s: Settings): Promise<string> {
+  const r = await probe(); if (!r.off || !r.on) return r.error ?? "No answer."; const a = await pixels(r.off), b = await pixels(r.on), p = 100 * changed(a.data, b.data);
+  const facts = `Game picture ${a.width} × ${a.height}, pixels ${s.w} × ${s.h}${s.auto && s.grid ? `, found at ${s.grid.join(" ")}` : ""}. Changed: ${p.toFixed(1)}%. SpriteGlass ${VERSION}.${r.log ? " Display log: " + r.log : ""}`;
+  return (p > 1.5 ? "Working: the filter is changing the picture. " : "NOT working: the filter isn't changing the picture. Press Detect again. If that doesn't help, send a photo of this message. ") + facts;
+}
 async function detect(app: string, s: Settings): Promise<{ settings?: Settings; error?: string }> {
   const r = await snapshot(); if (!r.png) return { error: r.error };
   const img = new Image(); img.src = "data:image/png;base64," + r.png; await img.decode();
@@ -72,11 +81,12 @@ let busy = false;
 async function follow() { const { id } = running(); if (id !== last) { last = id; try {
       const st = await gameChanged(id); if (st?.version !== VERSION) return; let s = st.settings;
       // A game with the filter on but not found yet: keep looking for a couple of minutes, as games start with logos and black screens
-      for (let i = 0; id && s.on && s.auto && !s.grid && i < 12 && last === id; i++) { await new Promise(r => setTimeout(r, i ? 10000 : 6000)); if (busy || last !== id) continue; s = (await getState()).settings; if (!s.on || s.grid) break; const d = await detect(id, s); if (d.settings) break; }
+      for (let i = 0; id && s.on && s.auto && (!s.grid || !i) && i < 12 && last === id; i++) {   // the first look also runs for a game found before, in case its picture has moved or changed size
+        await new Promise(r => setTimeout(r, i ? 10000 : 6000)); if (busy || last !== id) continue; s = (await getState()).settings; if (!s.on || (s.grid && i)) break; const d = await detect(id, s); if (d.settings) break; await restore(); if (s.grid) break; }
     } catch (e) { last = "?"; console.error("SpriteGlass", e); } } }
 
 function Content() {
-  const [st, setSt] = useState<State | null>(null), [custom, setCustom] = useState(false), [err, setErr] = useState(""), [looking, setLooking] = useState(false), timer = useRef<number>();
+  const [st, setSt] = useState<State | null>(null), [custom, setCustom] = useState(false), [err, setErr] = useState(""), [told, setTold] = useState(""), [looking, setLooking] = useState(false), timer = useRef<number>();
   useEffect(() => {
     let live = true;
     (async () => { await follow(); const s = await getState(); if (!s) throw new Error("no answer from the background part. Restart the device, then open this menu again."); if (live) { setSt(s); if (s.settings) setCustom(!SYSTEMS.some(([, w, h]) => w === s.settings.w && h === s.settings.h)); } })().catch(e => setErr(String(e)));
@@ -114,6 +124,8 @@ function Content() {
       </>}
       <PanelSectionRow><DropdownItem label="Picture shape" rgOptions={FITS.map((label, data) => ({ data, label }))} selectedOption={s.fit} onChange={(o: { data: number }) => set({ fit: o.data })} /></PanelSectionRow>
       </>}
+      <PanelSectionRow><ButtonItem layout="below" disabled={looking || !s.on} onClick={async () => { setLooking(true); busy = true; setTold("Testing for about 8 seconds…"); try { setTold(await test(s)); } catch (e) { setTold(String(e)); await restore(); } busy = false; setLooking(false); }}>Test the filter</ButtonItem></PanelSectionRow>
+      {told && <PanelSectionRow><div style={{ fontSize: "12px", padding: "8px 0", overflowWrap: "anywhere" }}>{told}</div></PanelSectionRow>}
       <PanelSectionRow><ToggleField label="Check the fit" description="Shows the filter's grid. Each square should hold one game pixel, with no red over the picture." checked={st.check} onChange={(v: any) => { setSt({ ...st, check: v }); setCheck(v).then(setErr, e => setErr(String(e))); }} /></PanelSectionRow>
     </PanelSection>
     <PanelSection title="Look">
@@ -125,7 +137,7 @@ function Content() {
     <PanelSection title="Picture">
       {s.style === "vector" && <>
         {slide("blend", "Smooth shading", "0: flat cartoon fills. 100: soft gradients. Real edges stay sharp either way.")}
-        {st.chip && st.chip !== "deck" && <PanelSectionRow><ToggleField label="Faster version" description="Simpler lines, less battery." checked={s.fast} onChange={(v: any) => set({ fast: v })} /></PanelSectionRow>}
+        {st.chip && st.chip !== "deck" && <PanelSectionRow><ToggleField label="Extra detail" description="Slightly cleaner lines, but the game pauses for a few seconds after every change." checked={s.fine} onChange={(v: any) => set({ fine: v })} /></PanelSectionRow>}
       </>}
       {s.style === "pixel" && <>
         <PanelSectionRow><ToggleField label="Smooth gradients" checked={s.grad} onChange={(v: any) => set({ grad: v })} /></PanelSectionRow>

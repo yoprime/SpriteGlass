@@ -13,10 +13,10 @@ import decky
 FOLDER = Path(decky.DECKY_USER_HOME) / ".local/share/gamescope/reshade/Shaders"
 SHADERS = Path(decky.DECKY_PLUGIN_DIR) / "shaders"
 SETTINGS = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "games.json"
-VERSION = "0.3.0"   # must match src/index.tsx, so the menu can tell when an old copy is still running
+VERSION = "0.3.1"   # must match src/index.tsx, so the menu can tell when an old copy is still running
 STYLES = ("pixel", "art", "photo", "vector")   # the order is the shader's SG_STYLE number
 SLIDERS = ("blend", "form", "sharp", "edge", "shadow", "glow", "tone", "light", "focus", "grain", "vint", "scan", "mask")   # 0 to 100, 0 is off
-DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "vector", "fast": False, "grad": True, "ink": True, "sunset": False, "blend": 50,
+DEFAULT = {"on": False, "w": 256, "h": 224, "fit": 0, "style": "vector", "fine": False, "grad": True, "ink": True, "sunset": False, "blend": 50,
            "form": 70, "sharp": 50, "edge": 0, "shadow": 0, "glow": 0, "tone": 0, "light": 0, "focus": 0, "grain": 0, "vint": 0, "scan": 0, "mask": 0,
            "auto": True, "grid": None}   # grid: where detection found the game, [screen w, h, x, y, w, h]
 
@@ -58,7 +58,7 @@ class Plugin:
             return "No game is running."
         clean = dict(DEFAULT)
         for k, v in settings.items():
-            if k in ("on", "fast", "grad", "ink", "sunset", "auto"):
+            if k in ("on", "fine", "grad", "ink", "sunset", "auto"):
                 clean[k] = bool(v)
             elif k in SLIDERS:
                 clean[k] = max(0, min(100, int(v)))
@@ -98,6 +98,34 @@ class Plugin:
                 decky.logger.exception("snapshot failed")
                 return {"error": f"Couldn't look at the game ({type(e).__name__})."}
         return {"png": base64.b64encode(data).decode()} if data else {"error": "The Deck didn't hand over a picture of the game."}
+
+    async def probe(self) -> dict:
+        """The game without and with the filter, so the menu can tell whether the filter is really on screen."""
+        s = self._settings()
+        if not self.app or not s["on"] or (s["auto"] and not s["grid"]):
+            return {"error": "Turn the filter on first." if self.app and not s["on"] else "The game's pixels haven't been found yet. Press Detect again." if self.app else "No game is running."}
+        first = await self.snapshot()
+        err = await self._apply()
+        if first.get("error") or err:
+            return {"error": first.get("error") or err}
+        await asyncio.sleep(4)   # time to build the filter
+        async with self.lock:
+            try:
+                data = await asyncio.to_thread(self._shoot)
+                log = await asyncio.to_thread(self._log)
+            except Exception as e:
+                decky.logger.exception("probe failed")
+                return {"error": f"Couldn't look at the game ({type(e).__name__})."}
+        return {"off": first["png"], "on": base64.b64encode(data).decode(), "log": log} if data else {"error": "The display system didn't hand over a picture with the filter on."}
+
+    def _log(self) -> str:
+        """What the compositor last said about effects, if this account may read it."""
+        try:
+            r = subprocess.run(["journalctl", "-b", "--no-pager", "-o", "cat", "-n", "3000"], env=self._env(), capture_output=True, text=True, timeout=8)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        lines = [x.strip() for x in r.stdout.splitlines() if "reshade" in x.lower() or "vkCreateGraphicsPipelines" in x]
+        return "\n".join(lines[-3:])[-600:]
 
     async def restore(self) -> str:
         return await self._apply()
@@ -144,10 +172,10 @@ class Plugin:
         style = s["style"]
         d = {"SG_STYLE": STYLES.index(style), "SG_W": s["w"], "SG_H": s["h"], "SG_FIT": 5 if s["auto"] else s["fit"], "SG_CHECK": self.check, "SG_SPLIT": self.split, "SG_GRAD": s["grad"], "SG_INK": s["ink"], "SG_SHARP": f"{s['sharp'] / 100:.2f}"}
         if s["auto"]:
-            d.update(zip(("SG_X0", "SG_Y0", "SG_X1", "SG_Y1"), s["grid"][2:]))
+            d.update(zip(("SG_GW", "SG_GH", "SG_X0", "SG_Y0", "SG_X1", "SG_Y1"), s["grid"]))
         q = 0.05 + 0.35 * s["blend"] / 100   # how different two tones may be and still melt together
         d["SG_BLEND_Q"] = f"{1 / q / q:.2f}"
-        d["SG_LITE"] = s["fast"] or self.chip in ("deck", "")   # the smaller network
+        d["SG_LITE"] = not s["fine"] or self.chip in ("deck", "")   # the smaller network
         only = {"form": ("pixel",), "focus": ("photo",), "grain": ("photo",), "vint": ("photo",), "edge": ("pixel", "art", "photo")}   # these don't belong to every style
         for k in SLIDERS:
             if k in ("sharp", "blend"):
@@ -155,14 +183,26 @@ class Plugin:
             v = s[k] if style in only.get(k, STYLES) else 0
             d[f"SG_{k.upper()}"] = (2 if s["sunset"] else 1) if k == "light" and v else v > 0
             d[f"SG_{k.upper()}_K"] = f"{v / 100:.2f}"
-        FOLDER.mkdir(parents=True, exist_ok=True)
+        self._files()
         (FOLDER / name).write_text("".join(f"#define {k} {v if isinstance(v, str) else int(v)}\n" for k, v in d.items()) + '#include "SpriteGlass.fxh"\n')
         return name
 
-    def _tidy(self, keep: str = "") -> None:
+    def _files(self) -> None:
+        """Puts the shader files where the compositor looks. An update or another tool may have removed them, so this runs before every change."""
+        FOLDER.mkdir(parents=True, exist_ok=True)
+        for f in SHADERS.glob("*.fxh"):
+            to = FOLDER / f.name
+            if not to.exists() or to.stat().st_size != f.stat().st_size or to.stat().st_mtime < f.stat().st_mtime:
+                shutil.copy2(f, to)
+
+    def _tidy(self, keep: str = "", age: float = 0) -> None:
+        """Clears old effects. While running, only ones a minute old: the compositor may still be about to read a newer one."""
         for f in FOLDER.glob("SpriteGlass_*.fx"):
-            if f.name != keep:
-                f.unlink(missing_ok=True)
+            try:
+                if f.name != keep and time.time() - f.stat().st_mtime >= age:
+                    f.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def _tell(self, name: str) -> str:
         env = self._env()
@@ -188,8 +228,7 @@ class Plugin:
                 return "Couldn't save the filter's files."
             err = await asyncio.to_thread(self._tell, name)
             if not err:
-                await asyncio.sleep(0.5)   # let the compositor read the new file before the old one goes
-                self._tidy(name)
+                self._tidy(name, 60)
             return err
 
     async def _main(self) -> None:
@@ -202,9 +241,7 @@ class Plugin:
         for g in self.games.values():   # settings from before the vector style: start fresh on it, keeping the size and whether it's on
             if "blend" not in g and g.get("style") != "photo":
                 g.update({"style": "vector", "shadow": 0, "glow": 0, "tone": 0, "light": 0, "edge": 0})
-        FOLDER.mkdir(parents=True, exist_ok=True)
-        for f in SHADERS.glob("*.fxh"):
-            shutil.copy(f, FOLDER / f.name)
+        self._files()
         self._tidy()
         decky.logger.info("SpriteGlass ready")
 

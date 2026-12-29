@@ -1,4 +1,4 @@
-# SpriteGlass for Steam Deck (test version 0.3.0)
+# SpriteGlass for Steam Deck (test version 0.3.1)
 
 For the Steam Deck and other handhelds running SteamOS, such as the Legion Go 2. Redraws old games live, over any emulator, in Game Mode, using small neural networks. It has been checked against the Deck's own shader compiler and graphics driver, but not yet on a real Deck.
 
@@ -31,8 +31,8 @@ are kept. You can turn the checks off with "Tell me about updates".
 ## Styles and effects
 - **Clean vector** (the default): turns stepped pixel art into clean, curved, sharp-edged shapes, drawn at your screen's
   own resolution. For every spot it works out which of the game's own colours belongs there, so nothing goes blurry.
-  "Smooth shading" goes from flat cartoon fills (0) to soft gradients (100). "Faster version" uses a smaller network;
-  the Steam Deck always uses that one.
+  "Smooth shading" goes from flat cartoon fills (0) to soft gradients (100). "Extra detail" uses a larger network,
+  but the game pauses for a few seconds after every change (not offered on the Steam Deck).
 - **Digitised:** for games with filmed actors, such as Mortal Kombat.
 - **Illustrated, Soft pixel art:** the older looks.
 - **Shadows, Realistic colours, Lighting (natural or sunset), Scanlines, Phosphor mask:** any style. Leave them at 0 for the cleanest picture.
@@ -48,7 +48,8 @@ are kept. You can turn the checks off with "Tell me about updates".
 - Clean-up, colour restoration and crisp text have no sliders because the networks do them already.
 
 ## If something goes wrong
-- Slow: turn on Faster version and set Shadows to zero.
+- Not sure it's on? Press "Test the filter": it compares the picture with and without it and says what it found.
+- Slow: turn off Extra detail and set Shadows to zero.
 - The screen may freeze for a few seconds when you switch the filter on or change a setting,
   while the Deck prepares it.
 - If the screen goes black or Steam restarts: the filter only runs while a game with it switched on

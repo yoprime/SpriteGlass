@@ -36,10 +36,12 @@ head=head.replace('#define HW (SG_W*4)','''#if SG_FIT == 5
  #undef SG_RY
  #undef SG_RW
  #undef SG_RH
- #define SG_RX float(SG_X0)
- #define SG_RY float(SG_Y0)
- #define SG_RW float(SG_X1)
- #define SG_RH float(SG_Y1)
+// Found in a picture SG_GW x SG_GH large. The game's window can have another size (a new resolution, a docked screen), so scale to it
+ #define SG_FS min(float(SG_GW) / BW, float(SG_GH) / BH)
+ #define SG_RX ((float(SG_X0) - (float(SG_GW) - BW * SG_FS) * 0.5) / SG_FS)
+ #define SG_RY ((float(SG_Y0) - (float(SG_GH) - BH * SG_FS) * 0.5) / SG_FS)
+ #define SG_RW (float(SG_X1) / SG_FS)
+ #define SG_RH (float(SG_Y1) / SG_FS)
 #endif
 #define HW (SG_W*4)''')
 O(head.replace('''#ifndef SG_FIT''','''#define SG_AUX (SG_SHADOW || SG_GLOW)
